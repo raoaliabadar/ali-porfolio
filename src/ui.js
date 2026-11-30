@@ -35,6 +35,9 @@ export function initUI({ onReady, pressKey, setMode }) {
   const nav = document.querySelector('.nav');
   lenis.on('scroll', ({ direction, scroll }) => nav.classList.toggle('hide', direction === 1 && scroll > 200));
 
+  // ---------- page progress line ----------
+  gsap.to('.progress', { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: 0.3 } });
+
   // ---------- generic mask + fade reveals ----------
   document.querySelectorAll('section:not(.hero) .mask > span').forEach((el) => {
     gsap.from(el, { yPercent: 105, duration: 1.1, ease: 'power4.out', scrollTrigger: { trigger: el.parentElement, start: 'top 85%' } });
@@ -134,6 +137,44 @@ export function initUI({ onReady, pressKey, setMode }) {
 
   // ---------- logo turns light while the green contact block is under the nav ----------
   ScrollTrigger.create({ trigger: '.contact', start: 'top 60px', end: 'bottom top', toggleClass: { targets: '.nav', className: 'on-dark' } });
+
+  // ---------- numbers: odometer roll ----------
+  // The real value stays in the HTML (and in aria-label), so it reads correctly without JS.
+  const odoCols = [];
+  document.querySelectorAll('[data-odo]').forEach((el) => {
+    const txt = el.textContent.trim();
+    el.setAttribute('aria-label', txt);
+    el.innerHTML = [...txt].map((ch) => {
+      if (!/\d/.test(ch)) return ch;
+      // the hidden <em> keeps the digit's real width; the column rolls one full turn 0–9, then the target
+      const digits = '0123456789' + ch;
+      return `<span class="odo" aria-hidden="true"><em>${ch}</em><span>${[...digits].map((d) => `<i>${d}</i>`).join('')}</span></span>`;
+    }).join('');
+    odoCols.push(...el.querySelectorAll('.odo > span'));
+  });
+  if (odoCols.length) {
+    gsap.fromTo(odoCols, { yPercent: 0 }, {
+      yPercent: (-100 * 10) / 11, // the target digit is the 11th row
+      duration: 2, ease: 'power3.out', stagger: 0.07,
+      scrollTrigger: { trigger: '.num-grid', start: 'top 85%' },
+    });
+  }
+
+  // ---------- work cards: hover tilt + glare (mouse only) ----------
+  if (matchMedia('(hover:hover) and (pointer:fine)').matches) {
+    document.querySelectorAll('.pcard').forEach((c) => {
+      gsap.set(c, { transformPerspective: 1000 });
+      const rx = gsap.quickTo(c, 'rotationX', { duration: 0.6, ease: 'power3.out' });
+      const ry = gsap.quickTo(c, 'rotationY', { duration: 0.6, ease: 'power3.out' });
+      c.addEventListener('pointermove', (e) => {
+        const r = c.getBoundingClientRect();
+        const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+        ry((px - 0.5) * 8); rx((0.5 - py) * 6);
+        c.style.setProperty('--gx', px * 100 + '%'); c.style.setProperty('--gy', py * 100 + '%');
+      });
+      c.addEventListener('pointerleave', () => { rx(0); ry(0); });
+    });
+  }
 
   // ---------- contact: section slides up over the page ----------
   gsap.from('.contact', { yPercent: 12, ease: 'none', scrollTrigger: { trigger: '.contact', start: 'top bottom', end: 'top 40%', scrub: true } });
