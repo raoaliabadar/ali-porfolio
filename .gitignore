@@ -16,3 +16,9 @@ Thumbs.db
 # env
 .env
 .env.*
+
+# vercel
+.vercel
+
+.vercel
+.env*
