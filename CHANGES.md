@@ -3,6 +3,24 @@
 Live site: https://raoali-accounting.vercel.app
 Repo: https://github.com/raoaliabadar/ali-porfolio
 
+## 2026-11-30: new animations
+
+The owner asked for some animations to be chosen and added without further input. Three light ones were added, each in the site's existing motion style (`power3.out` ease, scrub for scroll-linked motion, no bounce).
+
+| Animation | Where | Details |
+|---|---|---|
+| Odometer roll | `#numbers` (2024, 2, 11, 16) | Each digit rolls through 0–9 once and stops on its value, staggered, when the grid scrolls into view. The real number is now written in the HTML and in `aria-label`, so it reads correctly without JS and for screen readers. Before, the HTML showed "0". A hidden copy of each digit keeps the final spacing identical to the original typography. |
+| Card tilt and glare | `#work` cards | On mouse hover the card tilts up to about 4° toward the pointer, with a soft light spot that follows it. It runs only on devices with a mouse (`hover:hover and pointer:fine`), not on phones, and the card settles back when the pointer leaves. |
+| Page progress line | Top of the page | A 3px orange line fills left to right as you scroll. |
+
+Checked at 1440×900 and 375×812:
+- No console errors, no horizontal overflow, all nav links land correctly.
+- The calculator still gives `22,500.`
+- The odometer stops on the exact values, and the tilt resets after hover.
+- The hero is correct after a fast scroll down and back.
+
+Assumption: the skill-card counters ("3 tools") were left as simple counters, so the two kinds of numbers stay distinct.
+
 ## 2026-11-30: autonomous QA pass
 
 The working-mode instructions for this session had no task list. They only described how to work (section by section, test, commit, push, write this file). So this pass was a full QA of every section at desktop 1440×900 and mobile 375×812. Only real defects were fixed. No new content, numbers or features were added.

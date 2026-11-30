@@ -19,7 +19,7 @@ After every change, run `npm run build` and make sure it succeeds.
 |---|---|
 | `src/template.html` | All HTML content, all CSS (design tokens in `:root`), section markup. `/*__BUNDLE__*/` is replaced by the JS bundle at build time; never remove it. |
 | `src/main.js` | Renderer, lights, camera (fixed at z=10, looking at the origin), 3D objects, **poses**, the calculator's raycast and keyboard input, and the render loop. |
-| `src/ui.js` | `initUI()`: Lenis setup, loader, and **every** GSAP/ScrollTrigger animation (pins, reveals, marquees, horizontal gallery, counters, magnetic buttons, cursor). |
+| `src/ui.js` | `initUI()`: Lenis setup, loader, and **every** GSAP/ScrollTrigger animation (pins, reveals, marquees, horizontal gallery, counters, odometer, page progress line, work-card tilt, magnetic buttons, cursor). |
 | `src/objects.js` | Procedural models: `buildLaptop()`, `buildCalculator()`, `makeCoin()`. Spare, currently unused: `buildNotebook()`, `buildOrb()`, `buildPanels()`. |
 | `src/textures.js` | Canvas textures. `createScreen().draw(time, power, bootT, mode, modeT)` has the modes `'dash' \| 'ledger' \| 'crm'` (all screen figures are labelled "Sample data"). Site copy must stay real: no invented numbers. `createLCD()` draws real 7-segment digits. |
 | `src/calc.js` | `Calculator` class (C, ►/DEL, %, ÷ × − +, 00, ., =). Accountant-style `%` and thousands separators. |
@@ -32,7 +32,7 @@ After every change, run `npm run build` and make sure it succeeds.
 5. **Smooth scroll.** Lenis drives ScrollTrigger (`lenis.on('scroll', ScrollTrigger.update)`). For in-page links use `data-goto="#id"`, which calls `lenis.scrollTo`. `window.__lenis` is exposed for debugging.
 
 ## Sections (in order)
-`#hero` → `#unify` (pinned; letters light up and `.fcard` cards float past) → `#steps` (pinned; Reconcile, Report and Automate drive the laptop screen) → `#skills` (velocity marquees and skill cards) → `#work` (pinned horizontal gallery of `.pcard`) → `#calc` (3D calculator) → `#numbers` (counters) → `#contact` (green block).
+`#hero` → `#unify` (pinned; letters light up and `.fcard` cards float past) → `#steps` (pinned; Reconcile, Report and Automate drive the laptop screen) → `#skills` (velocity marquees and skill cards) → `#work` (pinned horizontal gallery of `.pcard`) → `#calc` (3D calculator) → `#numbers` (odometer roll: `[data-odo]` elements hold the real value in the HTML; JS builds the digit columns) → `#contact` (green block).
 
 ## Design system
 - Colours (CSS vars): `--bg #f3ede3` (cream), `--ink #1b1916`, `--green #1f5c45`, `--orange #e4572e`, `--blue #3f6fd8`, `--gold #c99a3b`. Inside canvas textures, use the `C` palette in `textures.js`.
@@ -45,7 +45,7 @@ After every change, run `npm run build` and make sure it succeeds.
 - **Performance.** Aim for 60fps on a mid-range laptop. Reuse geometries and materials. Don't add real-time shadows or post-processing without a reason. Throttle canvas-texture redraws (the screen redraws at about 30fps). Keep total JS under about 1.5 MB.
 - **Responsive.** Every new 3D pose needs mobile values (`mx`, `my`, `ms`). Every new section needs a `@media (max-width:860px)` rule. Test at 390×844 and 1440×900.
 - **Accessibility.** Use real headings, links and buttons. Keep text contrast AA. Don't hide content behind animations only: content must still be readable if JS animations fail.
-- Don't rename section ids or remove `data-goto`, `data-count`, `data-seq` or `data-mode` hooks without updating `ui.js` too.
+- Don't rename section ids or remove `data-goto`, `data-count`, `data-odo`, `data-seq` or `data-mode` hooks without updating `ui.js` too.
 - Match the existing code style: ES modules, 2-space indentation, small focused functions, comments only where intent isn't obvious.
 
 ## How to verify a change
