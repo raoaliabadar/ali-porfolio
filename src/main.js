@@ -4,7 +4,6 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { buildCalculator, CASM } from './objects.js';
 import { buildLaptop } from './laptop.js';
-import { buildIconGrid } from './icons.js';
 import { Calculator } from './calc.js';
 import { initUI } from './ui.js';
 
@@ -40,10 +39,6 @@ laptop.group.position.set(0, -0.05, -0.2);
 lapPivot.add(laptop.group);
 scene.add(lapPivot);
 
-// financial icon buttons shown in the hero before the laptop builds
-const icons = buildIconGrid();
-scene.add(icons.group);
-
 const calc3d = buildCalculator();
 const calcPivot = new THREE.Group();
 calcPivot.add(calc3d.group);
@@ -58,8 +53,7 @@ const P = {
   // where the laptop comes in from for the steps section (set in layoutPoses: from above on desktop, from the side on phones)
   enter: { x: 2.2, y: 6.5, z: -2, rx: -0.3, ry: -1.2, rz: 0.2, lid: 0.9, ds: 1, mx: -4.6, my: -2.2, ms: 0.55 },
   steps: { x: 1.95, y: -0.7, z: 0.9, rx: 0.3, ry: -0.42, rz: 0, lid: 1, ds: 1, mx: 0, my: -2.2, ms: 0.55 },
-  down: { x: 2.4, y: -7, z: 0, rx: 0.9, ry: 0.3, rz: 0, lid: 1, ds: 1, mx: 0, my: -7, ms: 0.6 },
-  // screen break section: laptop faces the viewer, then the view pushes into the screen, then it falls away
+  // end of the steps pin: laptop faces the viewer, the view pushes into the screen, it breaks and falls away
   crack: { x: 0, y: 0, z: 0, rx: 0.16, ry: 0, rz: 0, lid: 0.92, ds: 1, mx: 0, my: 0, ms: 0.5 },
   crackZoom: { x: 0, y: 0, z: 0, rx: 0.16, ry: 0, rz: 0, lid: 0.92, ds: 2, mx: 0, my: 0, ms: 1 },
   crackOut: { x: 0, y: -9, z: 0, rx: 0.7, ry: 0.15, rz: 0, lid: 0.92, ds: 2, mx: 0, my: -9, ms: 1 },
@@ -128,13 +122,6 @@ function layoutCrack(vw, vh, mob) {
   P.crackOut[ky] = P.crackZoom[ky] - 5 - 4 * P.crackZoom[ks];
 }
 const rel = (el, sec) => { const a = el.getBoundingClientRect(), b = sec.getBoundingClientRect(); return { top: a.top - b.top, bottom: a.bottom - b.top, left: a.left, right: a.right }; };
-const ICON_Z = 0.5;
-function placeIcons(band) {
-  const wpp = (2 * Math.tan((FOV * Math.PI) / 360) * (10 - ICON_Z)) / innerHeight;
-  const bw = band.x1 - band.x0, bh = band.y1 - band.y0;
-  const cell = Math.min(bw / 4.4, bh / 3.4, 150);
-  icons.layout(((band.x0 + band.x1) / 2 - innerWidth / 2) * wpp, -((band.y0 + band.y1) / 2 - innerHeight / 2) * wpp, ICON_Z, cell * wpp);
-}
 function layoutPoses() {
   const vw = innerWidth, vh = innerHeight, mob = vw < 860;
   camera.aspect = vw / vh; camera.updateProjectionMatrix();
@@ -148,29 +135,24 @@ function layoutPoses() {
     const w = Math.min(vw * 0.5, 760);
     const heroBand = { x0: vw / 2 - w / 2, x1: vw / 2 + w / 2, y0: nav + 16, y1: bottom };
     fitLaptop(P.hero, heroBand, false, 1.35);
-    placeIcons(heroBand);
     // steps: right of the list, fully on screen
     const list = rel(steps.querySelector('.steps-list'), steps);
     fitLaptop(P.steps, { x0: list.right + 40, x1: vw - vw * 0.04, y0: nav + 20, y1: vh - 40 }, false, 1.3);
     P.kit.x = P.hero.x; P.kit.y = P.hero.y - 0.15 * P.hero.ds; P.kit.ds = P.hero.ds;
     P.up.x = P.steps.x; P.up.ds = P.hero.ds;
     Object.assign(P.enter, P.up);
-    // leaves to the right, so it never crosses the Toolkit heading
-    Object.assign(P.down, { x: P.steps.x + 6.5, y: P.steps.y - 0.3, z: P.steps.z, rx: P.steps.rx, ry: P.steps.ry - 0.5, ds: P.steps.ds });
     layoutCrack(vw, vh, false);
   } else {
     const badge = rel(hero.querySelector('.badge'), hero);
     const heroBand = { x0: vw * 0.05, x1: vw * 0.95, y0: 66, y1: badge.top - 18 };
     fitLaptop(P.hero, heroBand, true, 0.75);
-    placeIcons(heroBand);
     const list = rel(steps.querySelector('.steps-list'), steps);
     fitLaptop(P.steps, { x0: vw * 0.04, x1: vw * 0.96, y0: list.bottom + 28, y1: vh - 18 }, true, 0.7);
     P.kit.mx = P.hero.mx; P.kit.my = P.hero.my - 0.1 * P.hero.ms; P.kit.ms = P.hero.ms;
     P.up.ms = P.hero.ms;
-    // phones: slide in from the left and out to the right at the laptop's own height, never across text
+    // phones: slide in from the left at the laptop's own height, never across text
     const wppS = (2 * Math.tan((FOV * Math.PI) / 360) * (10 - P.steps.z)) / vh;
     Object.assign(P.enter, { mx: -4.6, my: P.steps.my - vh * 0.14 * wppS, ms: P.steps.ms, z: P.steps.z, rx: P.steps.rx, ry: P.steps.ry + 0.5, rz: 0, lid: 1 });
-    Object.assign(P.down, { mx: 4.6, my: P.steps.my, ms: P.steps.ms, z: P.steps.z, rx: P.steps.rx, ry: P.steps.ry - 0.5, rz: 0 });
     // calculator: below the text, fully on screen; leaves to the right
     const calcSec = document.getElementById('calc');
     const ctext = rel(calcSec.querySelector('.calc-text'), calcSec);
@@ -254,9 +236,8 @@ function demoTo(n) {
 
 // ---------------- UI (creates pins first), then 3D scroll poses ----------------
 const intro = { v: 1 };
-let readyAt = Infinity;
-const { heroPin, crackPin, calcPin } = initUI({
-  onReady: () => { readyAt = clock.getElapsedTime(); gsap.to(intro, { v: 0, duration: 2.2, ease: 'power3.out' }); },
+const { heroPin, stepsPin, calcPin } = initUI({
+  onReady: () => gsap.to(intro, { v: 0, duration: 2.2, ease: 'power3.out' }),
   pressKey, setMode,
 });
 layoutPoses();
@@ -274,10 +255,6 @@ const pose = (from, to, trigger, start, end, target) => {
 const heroOut = pose(P.hero, P.up, '#unify', 'top bottom', 'top top', L);
 // phones: start once the text is nearly in place, rising with it, so the laptop never crosses it
 pose(P.enter, P.steps, '#steps', () => (isMobile() ? 'top 14%' : 'top bottom'), 'top top', L);
-pose(P.steps, P.down, '#skills', 'top bottom', 'top 55%', L);
-// screen break: comes in from the side; inside the pin the loop pushes into the screen, breaks it and drops it away
-// (driven from crackPin.progress: start/end offsets inside a pinned trigger get shifted by the pin)
-const crackIn = pose(P.down, P.crack, '#crack', 'top bottom', 'top top', L);
 pose(P.cBelow, P.cOn, '#calc', 'top bottom', 'top top', C);
 pose(P.cOn, P.cAbove, '#numbers', 'top 90%', 'top 10%', C);
 ScrollTrigger.addEventListener('refreshInit', layoutPoses);
@@ -312,14 +289,17 @@ function tick() {
 
   // laptop: assemble from scattered keys, then gentle float + mouse tilt + intro rise
   follow(asm, heroPin.progress, dt);
-  const open = laptop.assemble(asm.v);
+  const open = laptop.assemble(asm.v, t, (mob ? 0.62 : 1) * (1 + intro.v * 0.8));
   let lp = heroOut.scrollTrigger.progress > 0 ? L : P.hero; // until the hero leaves, use the live fitted pose
-  // screen break pin: push into the screen, then drop away once it has shattered
-  follow(crk, crackPin.progress, dt);
+  // end of the steps pin: move to the centre, push into the screen, then drop away once it has shattered
+  // (driven from the pin's progress: start/end offsets inside a pinned trigger get shifted by the pin)
+  follow(crk, seg(stepsPin.progress, 0.55, 1), dt);
   if (crk.v > 0) {
-    const zt = ease(seg(crk.v, 0, 0.42)), ot = ease(seg(crk.v, 0.8, 1));
-    VK.forEach((k) => { W[k] = P.crack[k] + (P.crackZoom[k] - P.crack[k]) * zt + (P.crackOut[k] - P.crackZoom[k]) * ot; });
-    W.lid = P.crack.lid;
+    const mt = ease(seg(crk.v, 0.03, 0.2)), zt = ease(seg(crk.v, 0.18, 0.45)), ot = ease(seg(crk.v, 0.84, 1));
+    VK.forEach((k) => {
+      W[k] = lp[k] + (P.crack[k] - lp[k]) * mt + (P.crackZoom[k] - P.crack[k]) * zt + (P.crackOut[k] - P.crackZoom[k]) * ot;
+    });
+    W.lid = lp.lid + (P.crack.lid - lp.lid) * mt;
     lp = W;
   }
   const e = ease(Math.min(1, asm.v / 0.85));
@@ -329,11 +309,8 @@ function tick() {
   lapPivot.rotation.x += mouse.sy * 0.1;
   laptop.lidPivot.rotation.x = -lp.lid * 1.88 * open;
   lapPivot.updateMatrixWorld(true);
-  // hero icons fly onto their keyboard spots and become keys
-  icons.update(t - readyAt, asm.v, laptop.spotWorld);
   // screen break: cracks spread, then the glass shatters towards the viewer
-  laptop.breakScreen(seg(crk.v, 0.4, 0.56), seg(crk.v, 0.56, 0.84));
-  if (crackIn.scrollTrigger.progress > 0) setMode('dash'); // the breaking screen always shows the dashboard
+  laptop.breakScreen(seg(crk.v, 0.45, 0.6), seg(crk.v, 0.6, 0.86));
   // the screen powers on (and boots) once the lid is mostly open; skip drawing while off screen
   const on = open > 0.55 && intro.v < 0.6;
   if (on && !powered) bootAt = heroPin.progress < 1 ? t : t - 9; // the boot screen only plays in the hero

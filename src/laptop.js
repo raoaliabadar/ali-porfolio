@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { createScreen, grilleTexture, keyboardLegendMesh } from './textures.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createScreen, grilleTexture, keyboardLegendMesh, makeCanvas, canvasTex } from './textures.js';
 import { aoBlob, makeCoin } from './objects.js';
 
 // ================= Laptop =================
-// Built in its final layout. assemble(a) then builds it up: keys seat one by one,
-// then deck, trackpad, hinge and lid arrive, the lid opens and coins drop beside it.
+// Built in its final layout. assemble(a) builds it up from floating $ tiles: each glides to its
+// slot and turns into a key, then deck, trackpad, hinge and lid arrive, the lid opens and coins drop beside it.
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const seg = (a, s, e) => clamp01((a - s) / (e - s));
@@ -21,13 +22,10 @@ const seeded = (seed) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-// hero icon i (4 × 3 grid) flies onto the keyboard over this part of a
-export const iconFly = (i) => [0.03 + i * 0.022, 0.03 + i * 0.022 + 0.16];
-
 // assembly timeline, as fractions of a
 export const ASM = {
-  keys: [0.2, 0.55], keyDur: 0.08,
-  deck: [0.46, 0.66], pad: [0.55, 0.7], hinge: [0.6, 0.72], lid: [0.64, 0.82], open: [0.82, 1], coins: [0.8, 0.98],
+  keys: [0, 0.56], keyDur: 0.17,
+  deck: [0.38, 0.62], pad: [0.5, 0.68], hinge: [0.56, 0.7], lid: [0.6, 0.8], open: [0.8, 1], coins: [0.78, 0.98],
 };
 
 // fades materials in/out; a material is only transparent while it is fading
@@ -99,20 +97,35 @@ export function buildLaptop() {
   });
   const KEY_Y = BH + 0.016;
 
-  // 12 keyboard spots, one per hero icon (same 4 × 3 layout). Each key appears soon after the
-  // icon nearest to it lands, rippling outwards from there.
-  const spots = [];
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) spots.push(new THREE.Vector3((c - 1.5) * 0.75, KEY_Y, kbCz + (r - 1) * 0.38));
+  // every key starts as a floating $ tile at its own scattered position and angle;
+  // they settle centre-outwards and turn into keys just above their slots
   const rnd = seeded(20261201);
-  let keysEnd = 0;
   keys.forEach((k) => {
-    let best = 0, bd = 1e9;
-    spots.forEach((sp, j) => { const d = Math.hypot(k.x - sp.x, k.z - sp.z); if (d < bd) { bd = d; best = j; } });
-    k.delay = iconFly(best)[1] - 0.03 + bd * 0.1 + rnd() * 0.01;
-    keysEnd = Math.max(keysEnd, k.delay + ASM.keyDur);
-    k.pos = new THREE.Vector3(); k.q = new THREE.Quaternion(); k.s = 1;
+    const ang = rnd() * Math.PI * 2, rad = 0.9 + rnd() * 1.25;
+    k.s0 = new THREE.Vector3(Math.cos(ang) * rad * 1.05 - 0.15, 0.35 + rnd() * 1.2, Math.sin(ang) * rad * 0.7);
+    k.q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 5.5, (rnd() - 0.5) * 5.5, (rnd() - 0.5) * 5.5));
+    k.ph = rnd() * 6.283; k.sp = 0.5 + rnd() * 0.6;
+    k.order = Math.hypot(k.x, (k.z - kbCz) * 1.8) + rnd() * 0.55;
+    k.pos = new THREE.Vector3(); k.q = new THREE.Quaternion(); k.s = 1; k.m = 1;
   });
-  ASM.keys[1] = keysEnd;
+  const span = ASM.keys[1] - ASM.keys[0] - ASM.keyDur;
+  [...keys].sort((p, q) => p.order - q.order).forEach((k, i, arr) => { k.delay = ASM.keys[0] + (i / (arr.length - 1)) * span; });
+
+  // $ tiles: one rounded tile + a $ on both faces per key, coloured from the site palette
+  const [dc, dg] = makeCanvas(128, 128);
+  dg.clearRect(0, 0, 128, 128); dg.fillStyle = '#ffffff';
+  dg.font = '800 96px Inter, "Helvetica Neue", Arial, sans-serif'; dg.textAlign = 'center'; dg.textBaseline = 'middle';
+  dg.fillText('$', 64, 70);
+  const TOK = 0.24, TOKH = 0.07;
+  const tileMat = new THREE.MeshPhysicalMaterial({ roughness: 0.5, clearcoat: 0.25, clearcoatRoughness: 0.35, envMapIntensity: 0.35 });
+  const tokens = new THREE.InstancedMesh(new RoundedBoxGeometry(TOK, TOKH, TOK, 3, 0.035), tileMat, keys.length);
+  const faceTop = new THREE.PlaneGeometry(TOK * 0.78, TOK * 0.78).rotateX(-Math.PI / 2).translate(0, TOKH / 2 + 0.002, 0);
+  const faceBot = new THREE.PlaneGeometry(TOK * 0.78, TOK * 0.78).rotateX(Math.PI / 2).translate(0, -TOKH / 2 - 0.002, 0);
+  const glyphs = new THREE.InstancedMesh(mergeGeometries([faceTop, faceBot]),
+    new THREE.MeshBasicMaterial({ map: canvasTex(dc), transparent: true, toneMapped: false }), keys.length);
+  const palette = [0x1f5c45, 0xe4572e, 0xb8862a, 0x3f6fd8].map((c) => new THREE.Color(c));
+  keys.forEach((k, i) => tokens.setColorAt(i, palette[i % palette.length]));
+  [tokens, glyphs].forEach((m) => { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; group.add(m); });
 
   const inst = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 0.03, 1, 2, 0.08), keyMat, keys.length);
   inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -198,31 +211,58 @@ export function buildLaptop() {
   const m4 = new THREE.Matrix4(), qI = new THREE.Quaternion(), sc = new THREE.Vector3(), v = new THREE.Vector3();
   let keysSettled = false;
 
-  // each key drops straight down into its own slot (no sideways travel), like a key being seated
-  function placeKeys(a) {
+  const pS = new THREE.Vector3(), pH = new THREE.Vector3(), pT = new THREE.Vector3(), qIdle = new THREE.Quaternion(), eIdle = new THREE.Euler();
+  function placeKeys(a, t, spread) {
     keys.forEach((k, i) => {
       const p = seg(a, k.delay, k.delay + ASM.keyDur);
-      k.s = p <= 0 ? 0.0001 : 0.55 + 0.45 * easeOut(p);
-      k.pos.set(k.x, KEY_Y + 0.32 * (1 - p) * (1 - p), k.z);
-      m4.compose(k.pos, qI, sc.set(k.w * k.s, k.s, k.d * k.s));
+      pT.set(k.x, KEY_Y, k.z);
+      k.s = 1 + 0.3 * (1 - easeOut(p));
+      if (p >= 1) { k.pos.copy(pT); k.q.identity(); }
+      else {
+        // drifting and slowly tumbling while scattered
+        pS.copy(k.s0).multiplyScalar(spread);
+        pS.x += Math.sin(t * k.sp + k.ph) * 0.08;
+        pS.y += Math.cos(t * k.sp * 0.8 + k.ph) * 0.1;
+        pS.z += kbCz + Math.sin(t * k.sp * 0.6 + k.ph * 2) * 0.06;
+        qIdle.setFromEuler(eIdle.set(t * 0.22 * k.sp, t * 0.17 * k.sp, 0)).premultiply(k.q0);
+        pH.copy(pT); pH.y += 0.34; // glide to just above its slot ...
+        if (p < 0.8) {
+          const f = easeIO(p / 0.8);
+          k.pos.lerpVectors(pS, pH, f);
+          k.pos.y += Math.sin(f * Math.PI) * 0.28; // arc in, not a straight line
+          k.q.slerpQuaternions(qIdle, qI, easeOut(Math.min(1, p / 0.7)));
+        } else {
+          const f = (p - 0.8) / 0.2; // ... then drop into place
+          k.pos.lerpVectors(pH, pT, f * f);
+          k.q.identity();
+        }
+      }
+      k.m = easeOut(seg(p, 0.68, 0.9)); // 0 = $ tile, 1 = key
+      const ts = Math.max(1e-4, k.s * 1.15 * (1 - k.m));
+      m4.compose(k.pos, k.q, sc.set(ts, ts, ts));
+      tokens.setMatrixAt(i, m4); glyphs.setMatrixAt(i, m4);
+      const ks = Math.max(1e-4, k.s * k.m);
+      m4.compose(k.pos, k.q, sc.set(k.w * ks, ks, k.d * ks));
       inst.setMatrixAt(i, m4);
     });
+    tokens.instanceMatrix.needsUpdate = true; glyphs.instanceMatrix.needsUpdate = true;
     inst.instanceMatrix.needsUpdate = true;
     quads.forEach((qd) => {
       const k = keys[qd.ki];
       qd.off.forEach((o, j) => {
-        v.copy(o).multiplyScalar(k.s).add(k.pos);
+        v.copy(o).multiplyScalar(k.s * k.m).applyQuaternion(k.q).add(k.pos);
         legendPos.setXYZ(qd.b + j, v.x, v.y, v.z);
       });
     });
     legendPos.needsUpdate = true;
   }
 
-  // a: 0 (nothing built) → 1 (finished).
+  // a: 0 (floating $ tiles) → 1 (finished). spread shrinks the cloud on phones.
   // Returns how far the lid is open (0..1).
-  function assemble(a) {
+  function assemble(a, t = 0, spread = 1) {
     const done = a >= ASM.keys[1];
-    if (!(done && keysSettled)) placeKeys(a);
+    if (!(done && keysSettled)) placeKeys(a, t, spread);
+    tokens.visible = glyphs.visible = !done;
     keysSettled = done;
 
     const fd = easeOut(seg(a, ...ASM.deck));
@@ -335,15 +375,5 @@ export function buildLaptop() {
     });
   }
 
-  // world position + orientation of keyboard spot i (tile lying flat on the keys); returns key size in world units
-  const qFlat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), wq = new THREE.Quaternion(), ws = new THREE.Vector3();
-  function spotWorld(i, pos, quat) {
-    group.updateMatrixWorld(true);
-    pos.copy(spots[i]); group.localToWorld(pos);
-    group.matrixWorld.decompose(v, wq, ws);
-    quat.copy(wq).multiply(qFlat);
-    return 0.2 * ws.x;
-  }
-
-  return { group, lidPivot, screen, assemble, fitMeshes, spotWorld, breakScreen, screenMesh: scr };
+  return { group, lidPivot, screen, assemble, fitMeshes, breakScreen, screenMesh: scr };
 }

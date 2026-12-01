@@ -3,6 +3,14 @@
 Live site: https://raoali-accounting.vercel.app
 Repo: https://github.com/raoaliabadar/ali-porfolio
 
+## 2026-12-01: $ tiles build the laptop; the screen breaks in "What I do"
+
+**Hero.** Back to the first idea, with dollars: the page opens with about 77 colourful $ tiles floating and slowly tumbling, each at its own position and angle. As you scroll they glide in one at a time from the centre outwards; just above its slot each tile turns into a laptop key and drops into place. Then the deck, trackpad, hinge and lid arrive, the lid opens, the screen boots and coins drop beside it. The 4 × 3 icon grid is gone (`src/icons.js` removed).
+
+**"What I do".** The screen break moved here, and the separate section below "Selected work" is gone. The steps pin is now 400% long: Reconcile, Report and Automate play as before; then the list fades out, the laptop moves to the centre, the view pushes into its screen, cracks spread, the glass shatters towards you and the laptop drops away. Then the Toolkit section comes up.
+
+Checked at 1440×900 and 390×844: no console errors, no horizontal overflow, refresh mid-way restores the same frame, calculator still `22,500` / `40,000`.
+
 ## 2026-12-01: icons become the laptop, and a screen-break transition
 
 **Hero: the icon buttons now turn into the laptop.** After popping in one by one, each icon presses like a key, then flies onto its own spot on the laptop keyboard (the 4 × 3 icon grid maps onto the keyboard), lies flat, shrinks to key size and melts into the keys. The keys appear around the spot where each icon landed and ripple outwards, then the deck, trackpad, hinge, lid, screen and coins follow as before.

@@ -73,7 +73,7 @@ export function initUI({ onReady, pressKey, setMode }) {
       { y: -down * sp, rotate: (i % 2 ? -1 : 1) * (phone ? 2 : 4), scale: 1, ease: 'none', duration: 1 }, 0);
   });
 
-  // ---------- 2) STEPS: pinned list (Audit / Analyse / Automate) drives the laptop screen ----------
+  // ---------- 2) STEPS: pinned list (Reconcile / Report / Automate) drives the laptop screen, then the screen breaks ----------
   const steps = [...document.querySelectorAll('.step')];
   const descs = [...document.querySelectorAll('.step-desc span')];
   let cur = -1;
@@ -84,9 +84,18 @@ export function initUI({ onReady, pressKey, setMode }) {
     if (fromScroll) setMode(steps[i].dataset.mode);
   };
   setStep(0, false);
-  ScrollTrigger.create({
-    trigger: '#steps', start: 'top top', end: '+=220%', pin: true,
-    onUpdate: (s) => setStep(Math.min(2, Math.floor(s.progress * 3))),
+  // the first STEPS_END of the pin walks the three steps; after that the list fades out and
+  // main.js pushes into the laptop screen and breaks it
+  const STEPS_END = 0.55;
+  const list = document.querySelector('.steps-list');
+  const stepsPin = ScrollTrigger.create({
+    trigger: '#steps', start: 'top top', end: '+=400%', pin: true,
+    onUpdate: (s) => {
+      setStep(Math.min(2, Math.floor((s.progress / STEPS_END) * 3)));
+      const f = Math.min(1, Math.max(0, (s.progress - STEPS_END) / 0.05));
+      list.style.opacity = 1 - f;
+      list.style.transform = f ? `translateY(${-24 * f}px)` : '';
+    },
     onEnter: () => setMode(steps[Math.max(0, cur)].dataset.mode),
     onEnterBack: () => setMode(steps[Math.max(0, cur)].dataset.mode),
     onLeaveBack: () => setMode('dash'),
@@ -126,9 +135,6 @@ export function initUI({ onReady, pressKey, setMode }) {
       scrollTrigger: { trigger: c, containerAnimation: htw, start: 'left right', end: 'right left', scrub: true },
     });
   });
-
-  // ---------- CRACK: held in place while the laptop comes in, zooms and its screen breaks (main.js) ----------
-  const crackPin = ScrollTrigger.create({ trigger: '#crack', start: 'top top', end: '+=180%', pin: true });
 
   // ---------- CALC: held in place while the calculator builds itself (main.js reads the progress) ----------
   const calcPin = ScrollTrigger.create({ trigger: '#calc', start: 'top top', end: '+=160%', pin: true });
@@ -213,5 +219,5 @@ export function initUI({ onReady, pressKey, setMode }) {
     el.addEventListener('pointerleave', () => cur2.classList.remove('big'));
   });
 
-  return { heroPin, crackPin, calcPin };
+  return { heroPin, stepsPin, calcPin };
 }
