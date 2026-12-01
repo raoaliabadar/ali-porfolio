@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { buildCalculator, CASM } from './objects.js';
 import { buildLaptop } from './laptop.js';
+import { buildIconGrid } from './icons.js';
 import { Calculator } from './calc.js';
 import { initUI } from './ui.js';
 
@@ -38,6 +39,10 @@ const lapPivot = new THREE.Group(); // pivot at visual centre of the laptop
 laptop.group.position.set(0, -0.05, -0.2);
 lapPivot.add(laptop.group);
 scene.add(lapPivot);
+
+// financial icon buttons shown in the hero before the laptop builds
+const icons = buildIconGrid();
+scene.add(icons.group);
 
 const calc3d = buildCalculator();
 const calcPivot = new THREE.Group();
@@ -85,7 +90,7 @@ function screenRect(objects) {
 function fitLaptop(s, band, mob, maxScale) {
   const kx = mob ? 'mx' : 'x', ky = mob ? 'my' : 'y', ks = mob ? 'ms' : 'ds';
   const wpp = (2 * Math.tan((FOV * Math.PI) / 360) * (10 - s.z)) / innerHeight; // world units per px at the pose depth
-  laptop.assemble(1, 0);
+  laptop.assemble(1);
   laptop.lidPivot.rotation.x = -s.lid * 1.88;
   const bx = (band.x0 + band.x1) / 2, by = (band.y0 + band.y1) / 2;
   s[kx] = 0; s[ky] = 0; s[ks] = 1;
@@ -100,6 +105,13 @@ function fitLaptop(s, band, mob, maxScale) {
   }
 }
 const rel = (el, sec) => { const a = el.getBoundingClientRect(), b = sec.getBoundingClientRect(); return { top: a.top - b.top, bottom: a.bottom - b.top, left: a.left, right: a.right }; };
+const ICON_Z = 0.5;
+function placeIcons(band) {
+  const wpp = (2 * Math.tan((FOV * Math.PI) / 360) * (10 - ICON_Z)) / innerHeight;
+  const bw = band.x1 - band.x0, bh = band.y1 - band.y0;
+  const cell = Math.min(bw / 4.4, bh / 3.4, 150);
+  icons.layout(((band.x0 + band.x1) / 2 - innerWidth / 2) * wpp, -((band.y0 + band.y1) / 2 - innerHeight / 2) * wpp, ICON_Z, cell * wpp);
+}
 function layoutPoses() {
   const vw = innerWidth, vh = innerHeight, mob = vw < 860;
   camera.aspect = vw / vh; camera.updateProjectionMatrix();
@@ -111,7 +123,9 @@ function layoutPoses() {
     const h1 = rel(hero.querySelector('h1'), hero), side = rel(hero.querySelector('.hero-side'), hero);
     const bottom = Math.min(h1.top, side.top) - 28;
     const w = Math.min(vw * 0.5, 760);
-    fitLaptop(P.hero, { x0: vw / 2 - w / 2, x1: vw / 2 + w / 2, y0: nav + 16, y1: bottom }, false, 1.35);
+    const heroBand = { x0: vw / 2 - w / 2, x1: vw / 2 + w / 2, y0: nav + 16, y1: bottom };
+    fitLaptop(P.hero, heroBand, false, 1.35);
+    placeIcons(heroBand);
     // steps: right of the list, fully on screen
     const list = rel(steps.querySelector('.steps-list'), steps);
     fitLaptop(P.steps, { x0: list.right + 40, x1: vw - vw * 0.04, y0: nav + 20, y1: vh - 40 }, false, 1.3);
@@ -120,7 +134,9 @@ function layoutPoses() {
     P.down.x = P.steps.x; P.down.ds = P.steps.ds;
   } else {
     const badge = rel(hero.querySelector('.badge'), hero);
-    fitLaptop(P.hero, { x0: vw * 0.05, x1: vw * 0.95, y0: 66, y1: badge.top - 18 }, true, 0.75);
+    const heroBand = { x0: vw * 0.05, x1: vw * 0.95, y0: 66, y1: badge.top - 18 };
+    fitLaptop(P.hero, heroBand, true, 0.75);
+    placeIcons(heroBand);
     const list = rel(steps.querySelector('.steps-list'), steps);
     fitLaptop(P.steps, { x0: vw * 0.04, x1: vw * 0.96, y0: list.bottom + 28, y1: vh - 18 }, true, 0.7);
     P.kit.mx = P.hero.mx; P.kit.my = P.hero.my - 0.1 * P.hero.ms; P.kit.ms = P.hero.ms;
@@ -202,8 +218,9 @@ function demoTo(n) {
 
 // ---------------- UI (creates pins first), then 3D scroll poses ----------------
 const intro = { v: 1 };
+let readyAt = Infinity;
 const { heroPin, calcPin } = initUI({
-  onReady: () => gsap.to(intro, { v: 0, duration: 2.2, ease: 'power3.out' }),
+  onReady: () => { readyAt = clock.getElapsedTime(); gsap.to(intro, { v: 0, duration: 2.2, ease: 'power3.out' }); },
   pressKey, setMode,
 });
 layoutPoses();
@@ -254,7 +271,8 @@ function tick() {
 
   // laptop: assemble from scattered keys, then gentle float + mouse tilt + intro rise
   follow(asm, heroPin.progress, dt);
-  const open = laptop.assemble(asm.v, t, (mob ? 0.62 : 1) * (1 + intro.v * 0.8));
+  const open = laptop.assemble(asm.v);
+  icons.update(t - readyAt, asm.v);
   const lp = heroOut.scrollTrigger.progress > 0 ? L : P.hero; // until the hero leaves, use the live fitted pose
   const e = ease(Math.min(1, asm.v / 0.85));
   VK.forEach((k) => { V[k] = P.kit[k] + (lp[k] - P.kit[k]) * e; });

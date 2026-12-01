@@ -4,8 +4,8 @@ import { createScreen, grilleTexture, keyboardLegendMesh } from './textures.js';
 import { aoBlob, makeCoin } from './objects.js';
 
 // ================= Laptop =================
-// Built in its final layout. assemble(a) then places every part between a scattered
-// "kit" of floating keys (a = 0) and the finished, open laptop (a = 1).
+// Built in its final layout. assemble(a) then builds it up: keys seat one by one,
+// then deck, trackpad, hinge and lid arrive, the lid opens and coins drop beside it.
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const seg = (a, s, e) => clamp01((a - s) / (e - s));
@@ -23,8 +23,8 @@ const seeded = (seed) => () => {
 
 // assembly timeline, as fractions of a
 export const ASM = {
-  keys: [0, 0.56], keyDur: 0.17,
-  deck: [0.38, 0.62], pad: [0.5, 0.68], hinge: [0.56, 0.7], lid: [0.6, 0.8], open: [0.8, 1], coins: [0.78, 0.98],
+  keys: [0.3, 0.62], keyDur: 0.09,
+  deck: [0.46, 0.66], pad: [0.55, 0.7], hinge: [0.6, 0.72], lid: [0.64, 0.82], open: [0.82, 1], coins: [0.8, 0.98],
 };
 
 // fades materials in/out; a material is only transparent while it is fading
@@ -96,13 +96,9 @@ export function buildLaptop() {
   });
   const KEY_Y = BH + 0.016;
 
-  // scattered start pose for every key, and the order they settle in (centre outwards, with jitter)
+  // the order keys settle in: centre outwards, with a little jitter
   const rnd = seeded(20261201);
   keys.forEach((k) => {
-    const ang = rnd() * Math.PI * 2, rad = 0.9 + rnd() * 1.25;
-    k.s0 = new THREE.Vector3(Math.cos(ang) * rad * 1.05 - 0.15, 0.35 + rnd() * 1.2, Math.sin(ang) * rad * 0.7);
-    k.q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 5.5, (rnd() - 0.5) * 5.5, (rnd() - 0.5) * 5.5));
-    k.ph = rnd() * 6.283; k.sp = 0.5 + rnd() * 0.6;
     k.order = Math.hypot(k.x, (k.z - kbCz) * 1.8) + rnd() * 0.55;
     k.pos = new THREE.Vector3(); k.q = new THREE.Quaternion(); k.s = 1;
   });
@@ -190,54 +186,34 @@ export function buildLaptop() {
   const fadePad = fader([padMat]);
   const fadeHinge = fader([darkMat]);
   const fadeLid = fader([aluLid, bezelMat, scrMat, glossMat, camMat, monoMat]);
-  const m4 = new THREE.Matrix4(), qI = new THREE.Quaternion(), qIdle = new THREE.Quaternion(), eIdle = new THREE.Euler();
-  const pS = new THREE.Vector3(), pH = new THREE.Vector3(), pT = new THREE.Vector3(), sc = new THREE.Vector3(), v = new THREE.Vector3();
+  const m4 = new THREE.Matrix4(), qI = new THREE.Quaternion(), sc = new THREE.Vector3(), v = new THREE.Vector3();
   let keysSettled = false;
 
-  function placeKeys(a, t, spread) {
+  // each key drops straight down into its own slot (no sideways travel), like a key being seated
+  function placeKeys(a) {
     keys.forEach((k, i) => {
       const p = seg(a, k.delay, k.delay + ASM.keyDur);
-      pT.set(k.x, KEY_Y, k.z);
-      k.s = 1 + 0.3 * (1 - easeOut(p));
-      if (p >= 1) { k.pos.copy(pT); k.q.identity(); }
-      else {
-        // drifting and slowly tumbling while scattered
-        pS.copy(k.s0).multiplyScalar(spread);
-        pS.x += Math.sin(t * k.sp + k.ph) * 0.08;
-        pS.y += Math.cos(t * k.sp * 0.8 + k.ph) * 0.1;
-        pS.z += kbCz + Math.sin(t * k.sp * 0.6 + k.ph * 2) * 0.06;
-        qIdle.setFromEuler(eIdle.set(t * 0.22 * k.sp, t * 0.17 * k.sp, 0)).premultiply(k.q0);
-        pH.copy(pT); pH.y += 0.34; // glide to just above its slot ...
-        if (p < 0.8) {
-          const f = easeIO(p / 0.8);
-          k.pos.lerpVectors(pS, pH, f);
-          k.pos.y += Math.sin(f * Math.PI) * 0.28; // arc in, not a straight line
-          k.q.slerpQuaternions(qIdle, qI, easeOut(Math.min(1, p / 0.7)));
-        } else {
-          const f = (p - 0.8) / 0.2; // ... then drop into place
-          k.pos.lerpVectors(pH, pT, f * f);
-          k.q.identity();
-        }
-      }
-      m4.compose(k.pos, k.q, sc.set(k.w * k.s, k.s, k.d * k.s));
+      k.s = p <= 0 ? 0.0001 : 0.55 + 0.45 * easeOut(p);
+      k.pos.set(k.x, KEY_Y + 0.32 * (1 - p) * (1 - p), k.z);
+      m4.compose(k.pos, qI, sc.set(k.w * k.s, k.s, k.d * k.s));
       inst.setMatrixAt(i, m4);
     });
     inst.instanceMatrix.needsUpdate = true;
     quads.forEach((qd) => {
       const k = keys[qd.ki];
       qd.off.forEach((o, j) => {
-        v.copy(o).multiplyScalar(k.s).applyQuaternion(k.q).add(k.pos);
+        v.copy(o).multiplyScalar(k.s).add(k.pos);
         legendPos.setXYZ(qd.b + j, v.x, v.y, v.z);
       });
     });
     legendPos.needsUpdate = true;
   }
 
-  // a: 0 (scattered kit) → 1 (finished). spread shrinks the key cloud on small screens.
+  // a: 0 (nothing built) → 1 (finished).
   // Returns how far the lid is open (0..1).
-  function assemble(a, t, spread = 1) {
+  function assemble(a) {
     const done = a >= ASM.keys[1];
-    if (!(done && keysSettled)) placeKeys(a, t, spread);
+    if (!(done && keysSettled)) placeKeys(a);
     keysSettled = done;
 
     const fd = easeOut(seg(a, ...ASM.deck));

@@ -3,6 +3,20 @@
 Live site: https://raoali-accounting.vercel.app
 Repo: https://github.com/raoaliabadar/ali-porfolio
 
+## 2026-12-01: icon buttons replace the floating keys
+
+The hero no longer starts with loose black keyboard keys floating around. Instead:
+
+1. As the loader curtain lifts, 12 financial icon buttons appear one after another in a neat 4 × 3 grid, where the laptop will be: $, Rs, banknote, coin stack, notification bell, trend line, receipt, card, check, %, wallet and pie chart. Each pops in like a key, with a small overshoot, on tiles in the site's green, orange, gold and blue.
+2. When you scroll, each icon dips like a pressed button and shrinks away where it stands, one after another. The icons never slide sideways or leave the grid.
+3. The laptop keyboard then builds: each key drops straight down into its own slot, centre outwards. Deck, trackpad, hinge, lid, screen and coins follow as before.
+
+Scrolling back up brings the icons back. The grid is sized and placed from the layout like the laptop, so it stays clear of the headline on every screen size.
+
+Code: new `src/icons.js`; `laptop.js` keys no longer have a scattered start; timeline in `ASM` shifted so keys start after the icons are gone.
+
+Checked at 1440×900 and 390×844: pop-in order, press-out, no overlap with text, refresh mid-way, calculator still `22,500`, no console errors.
+
 ## 2026-12-01: centred laptop, live dashboard, calculator that builds itself
 
 **Laptop**
