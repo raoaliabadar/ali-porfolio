@@ -88,6 +88,7 @@ export function initUI({ onReady, pressKey, setMode }) {
     trigger: '#steps', start: 'top top', end: '+=220%', pin: true,
     onUpdate: (s) => setStep(Math.min(2, Math.floor(s.progress * 3))),
     onEnter: () => setMode(steps[Math.max(0, cur)].dataset.mode),
+    onEnterBack: () => setMode(steps[Math.max(0, cur)].dataset.mode),
     onLeaveBack: () => setMode('dash'),
   });
 

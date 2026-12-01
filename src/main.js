@@ -333,10 +333,10 @@ function tick() {
   icons.update(t - readyAt, asm.v, laptop.spotWorld);
   // screen break: cracks spread, then the glass shatters towards the viewer
   laptop.breakScreen(seg(crk.v, 0.4, 0.56), seg(crk.v, 0.56, 0.84));
-  if (crackIn.scrollTrigger.progress > 0 && !crackPin.progress) setMode('dash');
+  if (crackIn.scrollTrigger.progress > 0) setMode('dash'); // the breaking screen always shows the dashboard
   // the screen powers on (and boots) once the lid is mostly open; skip drawing while off screen
   const on = open > 0.55 && intro.v < 0.6;
-  if (on && !powered) bootAt = t;
+  if (on && !powered) bootAt = heroPin.progress < 1 ? t : t - 9; // the boot screen only plays in the hero
   powered = on;
   const lapOnScreen = Math.abs(mob ? V.my : V.y) < 9;
   if (open > 0.02 && lapOnScreen && t - lastScreen > 1 / 30) {
