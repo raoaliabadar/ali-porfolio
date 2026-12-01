@@ -3,6 +3,10 @@
 Live site: https://raoali-accounting.vercel.app
 Repo: https://github.com/raoaliabadar/ali-porfolio
 
+## 2026-12-01: original key animation restored in the hero
+
+At the owner's request the dollar notes are removed and the hero is back to the first version's animation: individual black keyboard keys float and slowly tumble, each at its own position and angle, then glide in one by one from the centre outwards, arc over their slots and drop into place; the deck, trackpad, hinge and lid follow, the lid opens and the screen boots. Key positions, motion and timing are the same as in the first version (commit 4604906). The centred layout, coin stacks and the screen break in "What I do" stay as they were.
+
 ## 2026-12-01: dollar notes, and the whole page breaks
 
 **Hero.** The floating pieces are now dollar notes instead of $ tiles: light green, slightly curved paper with a "$" oval and "100" in the corners on the front and a large "100" on the back (marked "Sample note", not a copy of any real banknote). They tumble in the air, glide to their slots one by one and turn into the laptop's keys, then the laptop builds itself as before.
