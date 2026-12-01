@@ -22,8 +22,8 @@ export function rr(g, x, y, w, h, r) {
 }
 
 const C = {
-  ink: '#2a2420', mut: '#8b8077', green: '#1f5c45', green2: '#3f8a6b', terra: '#c8643b', gold: '#b8913a',
-  paper: '#fbf8f2', card: '#ffffff', line: '#ece5da',
+  ink: '#17201c', mut: '#6f7a75', green: '#1f5c45', green2: '#3f8a6b', terra: '#5fa585', gold: '#a9cdbb',
+  paper: '#fafbfa', card: '#ffffff', line: '#e6ebe8',
 };
 // same faces as the page, so the laptop screen reads as part of the site
 const SANS = 'Inter, "Helvetica Neue", Arial, sans-serif';
@@ -120,11 +120,11 @@ export function createScreen() {
       tex.needsUpdate = true; return;
     }
     // wallpaper-ish base
-    g.fillStyle = '#f6f1e8'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#f6f8f7'; g.fillRect(0, 0, W, H);
 
     if (bootT < 1.9) {
       const p = Math.min(1, bootT / 1.6);
-      g.fillStyle = '#f6f1e8'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#f6f8f7'; g.fillRect(0, 0, W, H);
       g.save(); g.translate(W / 2, H / 2 - 30);
       g.strokeStyle = C.line; g.lineWidth = 6;
       g.beginPath(); g.arc(0, 0, 58, 0, 7); g.stroke();
@@ -141,7 +141,7 @@ export function createScreen() {
     const t = bootT - 1.9;
     if (mode === 'ledger' || mode === 'crm') {
       // shared chrome
-      g.fillStyle = '#efe8dc'; g.fillRect(0, 0, W, 64);
+      g.fillStyle = '#eef2f0'; g.fillRect(0, 0, W, 64);
       g.fillStyle = C.ink; g.font = `700 24px ${SANS}`; g.textAlign = 'left'; g.textBaseline = 'middle';
       g.fillText('Workbook', 32, 33);
       g.fillStyle = C.mut; g.font = `600 16px ${SANS}`;
@@ -161,7 +161,7 @@ export function createScreen() {
         const y = 158 + i * 82;
         const k = Math.min(1, Math.max(0, modeT * 2.2 - i * 0.35));
         g.globalAlpha = 0.25 + 0.75 * Math.min(1, modeT * 3 - i * 0.2 > 0 ? 1 : 0.3);
-        g.fillStyle = i % 2 ? '#fbf8f2' : '#fff'; g.fillRect(28, y - 32, W - 56, 68);
+        g.fillStyle = i % 2 ? '#fafbfa' : '#fff'; g.fillRect(28, y - 32, W - 56, 68);
         g.fillStyle = C.ink; g.font = `600 22px ${SANS}`;
         g.fillText(r[0], 48, y + 2); g.fillText(r[1], 190, y + 2);
         g.fillStyle = r[2] === '+' ? C.green2 : r[2] === '−' ? C.terra : C.ink; g.fillText(r[2], 760, y + 2);
@@ -175,7 +175,7 @@ export function createScreen() {
       const done = Math.min(rows.length, Math.max(0, Math.floor(modeT * 2.2 / 0.35)));
       g.fillStyle = C.ink; g.font = `700 20px ${SANS}`;
       g.fillText(`${done} of ${rows.length} lines matched to the ledger`, 48, 800);
-      g.fillStyle = '#e7dccb'; rr(g, 520, 790, 700, 12, 6); g.fill();
+      g.fillStyle = '#dfe6e2'; rr(g, 520, 790, 700, 12, 6); g.fill();
       if (done) { g.fillStyle = C.green; rr(g, 520, 790, 700 * (done / rows.length), 12, 6); g.fill(); }
       tex.needsUpdate = true; return;
     }
@@ -203,7 +203,7 @@ export function createScreen() {
       g.fillStyle = C.mut; g.font = `600 15px ${SANS}`; g.fillText('Runs in', 948, 252);
       g.fillStyle = C.ink; g.font = `600 20px ${SANS}`; g.fillText('HubSpot → Dubsado', 948, 286);
       const allDone = step >= flow.length;
-      g.fillStyle = allDone ? 'rgba(31,92,69,0.12)' : '#f3ede3'; rr(g, 948, 322, 264, 40, 12); g.fill();
+      g.fillStyle = allDone ? 'rgba(31,92,69,0.12)' : '#f1f4f2'; rr(g, 948, 322, 264, 40, 12); g.fill();
       g.fillStyle = allDone ? C.green : C.mut; g.font = `700 16px ${SANS}`;
       g.fillText(allDone ? '✓ Client ready to bill' : 'Workflow running…', 964, 343);
       tex.needsUpdate = true; return;
@@ -229,25 +229,25 @@ export function createScreen() {
   function drawDash(t, time) {
     g.textAlign = 'left'; g.textBaseline = 'middle';
     // top bar
-    g.fillStyle = '#fbf8f2'; g.fillRect(0, 0, W, 66);
+    g.fillStyle = '#fafbfa'; g.fillRect(0, 0, W, 66);
     g.fillStyle = C.line; g.fillRect(0, 65, W, 2);
     g.fillStyle = C.green; rr(g, 22, 13, 40, 40, 11); g.fill();
     g.textAlign = 'center'; text('RA', 42, 34, 17, '#fff', 700); g.textAlign = 'left';
     text('Dashboard', 80, 34, 24, C.ink, 600, SERIF);
-    g.fillStyle = 'rgba(200,100,59,0.12)'; rr(g, W - 290, 18, 128, 32, 16); g.fill();
+    g.fillStyle = 'rgba(95,165,133,0.12)'; rr(g, W - 290, 18, 128, 32, 16); g.fill();
     text('Sample data', W - 274, 35, 15, C.terra, 700);
     const pulse = 0.5 + 0.5 * Math.sin(time * 4);
     g.fillStyle = `rgba(63,138,107,${0.25 * pulse})`; g.beginPath(); g.arc(W - 136, 34, 11, 0, 7); g.fill();
     g.fillStyle = C.green2; g.beginPath(); g.arc(W - 136, 34, 5, 0, 7); g.fill();
     text('Live', W - 120, 35, 16, C.ink, 700);
-    g.fillStyle = '#e7dccb'; g.beginPath(); g.arc(W - 44, 34, 18, 0, 7); g.fill();
+    g.fillStyle = '#dfe6e2'; g.beginPath(); g.arc(W - 44, 34, 18, 0, 7); g.fill();
 
     // icon rail (no labels)
-    g.fillStyle = '#efe8dc'; g.fillRect(0, 67, 78, H - 67);
+    g.fillStyle = '#eef2f0'; g.fillRect(0, 67, 78, H - 67);
     for (let i = 0; i < 6; i++) {
       const y = 92 + i * 62;
       if (i === 0) { g.fillStyle = C.green; rr(g, 19, y, 40, 40, 11); g.fill(); }
-      g.fillStyle = i === 0 ? '#fff' : '#b3a797';
+      g.fillStyle = i === 0 ? '#fff' : '#a3b0aa';
       if (i % 3 === 0) [0, 1, 2].forEach((k) => g.fillRect(29 + k * 8, y + 28 - (k + 1) * 5, 5, (k + 1) * 5));
       else if (i % 3 === 1) [0, 1, 2].forEach((k) => g.fillRect(28, y + 12 + k * 7, 22 - k * 5, 3));
       else { g.beginPath(); g.arc(39, y + 20, 9, 0, 7); g.lineWidth = 3; g.strokeStyle = g.fillStyle; g.stroke(); }
@@ -267,7 +267,7 @@ export function createScreen() {
       text(l, x + 20, y + 30, 16);
       const live = v * grow * (1 + Math.sin(time * 0.8 + i * 2) * 0.004);
       text('Rs ' + (unit === 'M' ? live.toFixed(2) : Math.round(live)) + unit, x + 20, y + 76, 38, C.ink, 600, SERIF);
-      g.fillStyle = col === C.terra ? 'rgba(200,100,59,0.12)' : col === C.gold ? 'rgba(184,145,58,0.14)' : 'rgba(31,92,69,0.1)';
+      g.fillStyle = col === C.terra ? 'rgba(95,165,133,0.12)' : col === C.gold ? 'rgba(95,165,133,0.14)' : 'rgba(31,92,69,0.1)';
       rr(g, x + 20, y + 98, d.length * 9 + 22, 24, 12); g.fill();
       text(d, x + 31, y + 111, 14, col, 700);
       spark(x + w - 104, y + 70, 86, 46, fn, col, grow);
@@ -278,9 +278,9 @@ export function createScreen() {
     card(mx, my, mw, mh);
     text('Revenue vs expenses', mx + 24, my + 34, 20, C.ink, 700);
     g.fillStyle = C.green; g.beginPath(); g.arc(mx + mw - 220, my + 34, 6, 0, 7); g.fill(); text('Revenue', mx + mw - 208, my + 35, 15);
-    g.fillStyle = '#d9c9b0'; g.beginPath(); g.arc(mx + mw - 116, my + 34, 6, 0, 7); g.fill(); text('Expenses', mx + mw - 104, my + 35, 15);
+    g.fillStyle = '#c9d6cf'; g.beginPath(); g.arc(mx + mw - 116, my + 34, 6, 0, 7); g.fill(); text('Expenses', mx + mw - 104, my + 35, 15);
     const base = my + mh - 46, top = my + 72, scale = (base - top) / 200;
-    g.strokeStyle = '#f1ebe1'; g.lineWidth = 1.5;
+    g.strokeStyle = '#edf1ef'; g.lineWidth = 1.5;
     for (let i = 0; i < 4; i++) { const y = base - i * 50 * scale; g.beginPath(); g.moveTo(mx + 24, y); g.lineTo(mx + mw - 24, y); g.stroke(); }
     const slot = (mw - 48) / 12, hi = t > 2.2 ? Math.floor((time / 1.8) % 12) : -1;
     const val = (arr, i) => arr[i] * ease(t / 1.4 - i * 0.05) * (1 + Math.sin(time * 0.9 + i) * 0.025);
@@ -290,7 +290,7 @@ export function createScreen() {
       if (i === hi) { g.fillStyle = 'rgba(31,92,69,0.06)'; rr(g, x + 2, top - 6, slot - 4, base - top + 30, 10); g.fill(); }
       const r = val(REV, i) * scale, e = val(EXP, i) * scale;
       g.fillStyle = C.green; rr(g, x + slot / 2 - 17, base - r, 16, r, 5); g.fill();
-      g.fillStyle = '#d9c9b0'; rr(g, x + slot / 2 + 1, base - e, 16, e, 5); g.fill();
+      g.fillStyle = '#c9d6cf'; rr(g, x + slot / 2 + 1, base - e, 16, e, 5); g.fill();
       pts.push([x + slot / 2, base - (val(REV, i) - val(EXP, i)) * scale * 2.4]);
       g.textAlign = 'center'; text(m[0], x + slot / 2, base + 22, 14, i === hi ? C.ink : C.mut, i === hi ? 700 : 600); g.textAlign = 'left';
     });
@@ -300,9 +300,9 @@ export function createScreen() {
       const x = mx + 24 + hi * slot + slot / 2, y = base - val(REV, hi) * scale;
       const tx = Math.min(mx + mw - 190, Math.max(mx + 30, x - 85)), ty = Math.max(top - 2, y - 104);
       g.fillStyle = C.ink; rr(g, tx, ty, 170, 84, 12); g.fill();
-      text(MON[hi] + ' · sample', tx + 16, ty + 22, 14, '#cfc6ba', 600);
+      text(MON[hi] + ' · sample', tx + 16, ty + 22, 14, '#c6cfcb', 600);
       text('In  Rs ' + REV[hi] + 'K', tx + 16, ty + 46, 17, '#bfe3cf', 700);
-      text('Out Rs ' + EXP[hi] + 'K', tx + 16, ty + 68, 17, '#f0c7b2', 700);
+      text('Out Rs ' + EXP[hi] + 'K', tx + 16, ty + 68, 17, '#e3ece8', 700);
       // pointer glides to the hovered month
       const k = ease(((time % 1.8) / 1.8) * 3);
       const px0 = mx + 24 + ((hi + 11) % 12) * slot + slot / 2;
@@ -334,11 +334,11 @@ export function createScreen() {
     text('March close', 124, by + 34, 20, C.ink, 700);
     const tasks = ['Bank reconciliation', 'Accruals', 'Payroll', 'Management report'];
     const done = Math.min(4, 1 + Math.floor((time % 10) / 2.2));
-    g.fillStyle = '#efe8dc'; rr(g, 270, by + 27, 178, 12, 6); g.fill();
+    g.fillStyle = '#eef2f0'; rr(g, 270, by + 27, 178, 12, 6); g.fill();
     g.fillStyle = C.green; rr(g, 270, by + 27, 178 * (done / 4), 12, 6); g.fill();
     tasks.forEach((s, i) => {
       const y = by + 76 + i * 36, ok = i < done;
-      g.fillStyle = ok ? C.green : '#fff'; g.strokeStyle = ok ? C.green : '#d5cabb'; g.lineWidth = 2;
+      g.fillStyle = ok ? C.green : '#fff'; g.strokeStyle = ok ? C.green : '#cdd6d1'; g.lineWidth = 2;
       rr(g, 124, y - 11, 22, 22, 6); g.fill(); g.stroke();
       if (ok) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(129, y); g.lineTo(134, y + 5); g.lineTo(141, y - 5); g.stroke(); }
       text(s, 160, y + 1, 17, ok ? C.ink : C.mut, 600);
@@ -363,7 +363,7 @@ export function createScreen() {
     const cx0 = 904, cw0 = 328, cy0 = by + 70, ch0 = 116, off = time * 0.8;
     const line = () => { g.beginPath(); for (let i = 0; i <= 40; i++) { const px = cx0 + (i / 40) * cw0, py = cy0 + ch0 - f(i * 0.35 + off) * ch0; i ? g.lineTo(px, py) : g.moveTo(px, py); } };
     const grad = g.createLinearGradient(0, cy0, 0, cy0 + ch0);
-    grad.addColorStop(0, 'rgba(184,145,58,0.28)'); grad.addColorStop(1, 'rgba(184,145,58,0)');
+    grad.addColorStop(0, 'rgba(95,165,133,0.28)'); grad.addColorStop(1, 'rgba(95,165,133,0)');
     line(); g.lineTo(cx0 + cw0, cy0 + ch0); g.lineTo(cx0, cy0 + ch0); g.closePath(); g.fillStyle = grad; g.fill();
     line(); g.strokeStyle = C.gold; g.lineWidth = 3; g.stroke();
     const ey = cy0 + ch0 - f(40 * 0.35 + off) * ch0;

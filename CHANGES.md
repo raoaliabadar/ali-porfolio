@@ -1,5 +1,12 @@
 # Changes
 
+## 2026-12-02: real 3D models and a white + green theme
+- **Laptop:** the drawn laptop is replaced by a real MacBook Pro model (pmndrs/examples, MIT). Its keyboard is cut into its 63 keys, so the hero still builds the laptop from floating keys; the dashboard still plays on its screen and the screen still cracks and shatters at the end of "What I do".
+- **Calculator:** replaced by a real calculator model ("Calculator" by J-Toastie, poly.pizza, CC-BY 3.0). Every key and its printed symbol is cut out separately, so the symbols still circle and land on their keys. Keys can be clicked and typed as before; the model's √ and CE keys now work too.
+- **Theme:** one colour on white. Cream, orange, blue and gold are gone; everything uses deep green (#1f5c45) and its shades, including the laptop screen, the loader, the work cards and the contact block.
+- Footer credits both models. Models are baked by `node scripts/models.mjs` into `src/model-data.js`; the build is still one file (about 1 MB).
+- Checked at 1440×900 and 390×844: no console errors; `125000 × 18 % =` shows 22,500., keyboard `480000 ÷ 12 =` gives 40,000., clicking 9 then √ gives 3.
+
 Live site: https://raoali-accounting.vercel.app
 Repo: https://github.com/raoaliabadar/ali-porfolio
 

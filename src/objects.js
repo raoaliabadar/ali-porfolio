@@ -4,6 +4,7 @@ import {
   labelTexture, createScreen, createLCD, chartCardTexture, grilleTexture, brushedTexture,
   makeCanvas, canvasTex,
 } from './textures.js';
+import { partGeometry, islands } from './model.js';
 
 const sh = (m, cast = true, recv = true) => { m.castShadow = cast; m.receiveShadow = recv; return m; };
 
@@ -13,7 +14,7 @@ export function aoBlob(w, d, opacity = 0.35) {
   if (!blobTex) {
     const [c, g] = makeCanvas(256, 256);
     const rg = g.createRadialGradient(128, 128, 10, 128, 128, 128);
-    rg.addColorStop(0, 'rgba(60,40,25,0.9)'); rg.addColorStop(0.55, 'rgba(60,40,25,0.35)'); rg.addColorStop(1, 'rgba(60,40,25,0)');
+    rg.addColorStop(0, 'rgba(20,35,28,0.9)'); rg.addColorStop(0.55, 'rgba(20,35,28,0.35)'); rg.addColorStop(1, 'rgba(20,35,28,0)');
     g.fillStyle = rg; g.fillRect(0, 0, 256, 256);
     blobTex = canvasTex(c);
   }
@@ -24,15 +25,19 @@ export function aoBlob(w, d, opacity = 0.35) {
 }
 
 // ================= Calculator =================
+// "Calculator" by J-Toastie (poly.pizza, CC-BY 3.0). Its keys are cut out of the model
+// one by one, with their printed symbols, so they can rise and land on their own.
 export const CALC_LAYOUT = [
-  ['C', '►', '%', '÷'],
-  ['7', '8', '9', '×'],
-  ['4', '5', '6', '−'],
-  ['1', '2', '3', '+'],
-  ['0', '00', '.', '='],
+  ['%', '√', 'CE', 'C'],
+  ['7', '8', '9', '−'],
+  ['4', '5', '6', '÷'],
+  ['1', '2', '3', '×'],
+  ['0', '.', '=', '+'],
 ];
-// calculator assembly timeline (fractions of a): numbers circle, body is scanned into being,
-// buttons rise out of it and each number lands on its button, then the LCD powers on and a sum is typed
+// key centres in model space, by column and by row
+const CALC_COLS = [-0.35, -0.12, 0.11, 0.35], CALC_ROWS = [-0.3, -0.06, 0.17, 0.41, 0.65];
+// calculator assembly timeline (fractions of a): symbols circle, body is scanned into being,
+// keys rise out of it and each symbol lands on its key, then the LCD powers on and a sum is typed
 export const CASM = { ring: [0, 0.3], gather: [0.16, 0.5], print: [0.26, 0.58], rise: [0.52, 0.76], power: [0.77, 0.84], type: [0.85, 0.99] };
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const seg = (a, s, e) => clamp01((a - s) / (e - s));
@@ -45,90 +50,96 @@ export function buildCalculator() {
   inner.rotation.x = -0.07; // desk calculators slope toward you
   inner.position.y = 0.06;
   group.add(inner);
-  const BW = 1.6, BD = 2.35, BH = 0.16;
-  const plastic = new THREE.MeshPhysicalMaterial({ color: 0x2a2c30, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.5, side: THREE.DoubleSide });
-  const body = sh(new THREE.Mesh(new RoundedBoxGeometry(BW, BH, BD, 6, 0.07), plastic));
-  body.position.y = BH / 2;
-  inner.add(body);
-  // brushed aluminium top plate
-  const plateMat = new THREE.MeshStandardMaterial({ map: brushedTexture('#bfc2c7'), metalness: 0.95, roughness: 0.38 });
-  const plate = new THREE.Mesh(new RoundedBoxGeometry(BW - 0.1, 0.012, 0.92, 3, 0.005), plateMat);
-  plate.position.set(0, BH + 0.004, -BD / 2 + 0.52);
-  inner.add(plate);
-  // LCD bezel + LCD
-  const lcdFrame = new THREE.Mesh(new RoundedBoxGeometry(BW - 0.3, 0.012, 0.44, 2, 0.004), new THREE.MeshStandardMaterial({ color: 0x1a1b1e, roughness: 0.4 }));
-  lcdFrame.position.set(0, BH + 0.01, -BD / 2 + 0.62);
-  inner.add(lcdFrame);
+  const S = 1.3, MY = -0.053, MZ = -0.08; // model → calculator space: scaled, standing on y = 0, centred on z
+  const fit = (g) => g.translate(0, -MY, -MZ).scale(S, S, S);
+  const at = (v) => new THREE.Vector3(v.x * S, (v.y - MY) * S, (v.z - MZ) * S);
+
+  const shell = new THREE.MeshPhysicalMaterial({ color: 0xf1f4f2, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.45 });
+  const trim = new THREE.MeshPhysicalMaterial({ color: 0x33403a, roughness: 0.6, clearcoat: 0.2 });
+  const body = sh(new THREE.Mesh(fit(partGeometry('calculator', 'Text:Main')), shell));
+  inner.add(body); // first child: what the phone layout fits on screen
+  body.geometry.computeBoundingBox();
+  const bb = body.geometry.boundingBox, BW = bb.max.x - bb.min.x, BH = bb.max.y, BD = bb.max.z - bb.min.z;
+
+  // the trim part holds the key recess and display frame (big pieces) and the dark symbols of the light keys (small ones)
+  const pieces = [];
+  islands(partGeometry('calculator', 'Text:Secondary')).forEach((p) => {
+    if (p.size.x > 0.5) { const m = new THREE.Mesh(fit(p.geo.translate(p.centre.x, p.centre.y, p.centre.z)), trim); inner.add(m); }
+    else pieces.push({ ...p, mat: trim });
+  });
+
+  // LCD: the model's display quad, mapped with the 7-segment texture
   const lcd = createLCD();
   lcd.draw('', '0.');
-  const lcdMesh = new THREE.Mesh(new THREE.PlaneGeometry(BW - 0.42, (BW - 0.42) * (220 / 768)),
-    new THREE.MeshPhysicalMaterial({ map: lcd.tex, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08 }));
-  lcdMesh.rotation.x = -Math.PI / 2; lcdMesh.position.set(0, BH + 0.0175, -BD / 2 + 0.62);
+  const lcdGeo = fit(partGeometry('calculator', 'Text:Screen'));
+  lcdGeo.computeBoundingBox();
+  const lb = lcdGeo.boundingBox, lp = lcdGeo.attributes.position, luv = [];
+  for (let i = 0; i < lp.count; i++) luv.push((lp.getX(i) - lb.min.x) / (lb.max.x - lb.min.x), (lb.max.z - lp.getZ(i)) / (lb.max.z - lb.min.z));
+  lcdGeo.setAttribute('uv', new THREE.Float32BufferAttribute(luv, 2));
+  const lcdMesh = new THREE.Mesh(lcdGeo, new THREE.MeshBasicMaterial({ map: lcd.tex, toneMapped: false }));
   inner.add(lcdMesh);
-  // solar cell
-  const [sc, sg] = makeCanvas(256, 64);
-  sg.fillStyle = '#2b1d18'; sg.fillRect(0, 0, 256, 64);
-  sg.strokeStyle = 'rgba(160,120,100,0.35)'; sg.lineWidth = 2;
-  for (let i = 1; i < 4; i++) { sg.beginPath(); sg.moveTo(i * 64, 0); sg.lineTo(i * 64, 64); sg.stroke(); }
-  const solar = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.15),
-    new THREE.MeshPhysicalMaterial({ map: canvasTex(sc), roughness: 0.15, clearcoat: 1 }));
-  solar.rotation.x = -Math.PI / 2; solar.position.set(0.36, BH + 0.0115, -BD / 2 + 0.2);
-  inner.add(solar);
-  const brand = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.14),
-    new THREE.MeshBasicMaterial({ map: labelTexture('LEDGER', { color: '#3a3d42', size: 34, weight: 800, w: 256, h: 64 }), transparent: true }));
-  brand.rotation.x = -Math.PI / 2; brand.position.set(-0.32, BH + 0.0115, -BD / 2 + 0.2);
-  inner.add(brand);
-  const model = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.1),
-    new THREE.MeshBasicMaterial({ map: labelTexture('DS-12  ·  12 DIGITS', { color: '#55595f', size: 20, weight: 700, w: 256, h: 40 }), transparent: true }));
-  model.rotation.x = -Math.PI / 2; model.position.set(0.25, BH + 0.0115, -BD / 2 + 0.92);
-  inner.add(model);
+
+  // keys: caps are the big pieces of the three key materials, symbols the flat small ones
+  const KEY_COL = { 'Text:ButtonType1': 0x2b302e, 'Text:ButtonType2': 0xf6f8f7, 'Text:ButtonType3': 0x1f5c45 };
+  const caps = [];
+  Object.entries(KEY_COL).forEach(([name, col]) => {
+    const mat = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4 });
+    islands(partGeometry('calculator', name)).forEach((p) => (p.size.x > 0.15 ? caps : pieces).push({ ...p, mat, col }));
+  });
+  const cell = (c) => [
+    CALC_ROWS.reduce((b, z, i) => (Math.abs(z - c.z) < Math.abs(CALC_ROWS[b] - c.z) ? i : b), 0),
+    CALC_COLS.reduce((b, x, i) => (Math.abs(x - c.x) < Math.abs(CALC_COLS[b] - c.x) ? i : b), 0),
+  ];
 
   const buttons = [], pickables = [];
-  const kw = 0.3, kd = 0.22, gx = 0.355, gz = 0.27;
-  const x0 = -1.5 * gx, z0 = -BD / 2 + 1.2;
-  const style = (k) => {
-    if (k === 'C') return [0xc8643b, '#fff4ec'];
-    if (k === '=') return [0x2f6f55, '#f1fff8'];
-    if ('÷×−+%►'.includes(k)) return [0x74787f, '#ffffff'];
-    return [0x3a3c41, '#f4f4f4'];
-  };
-  const keyGeoCache = {};
-  CALC_LAYOUT.forEach((row, r) => {
-    row.forEach((key, c) => {
-      const [col, txt] = style(key);
-      const mat = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4, emissive: col, emissiveIntensity: 0 });
-      const gk = keyGeoCache.k || (keyGeoCache.k = new RoundedBoxGeometry(kw, 0.075, kd, 5, 0.032));
-      const btn = sh(new THREE.Mesh(gk, mat), true, true);
-      const bg = new THREE.Group();
-      bg.add(btn);
-      const lblMat = new THREE.MeshBasicMaterial({ map: labelTexture(key, { color: '#ffffff', size: key.length > 1 ? 44 : 58 }), transparent: true, side: THREE.DoubleSide, color: txt });
-      const lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), lblMat);
-      lbl.rotation.x = -Math.PI / 2; lbl.position.y = 0.039;
-      bg.add(lbl);
-      bg.position.set(x0 + c * gx, BH + 0.03, z0 + r * gz);
-      inner.add(bg);
-      const entry = { key, group: bg, mat, baseY: bg.position.y, btn, lbl, lblMat, txt: new THREE.Color(txt), glyph: new THREE.Color(col).multiplyScalar(0.85), hx: bg.position.x, hz: bg.position.z, idx: buttons.length };
-      btn.userData.entry = entry; lbl.userData.entry = entry;
-      buttons.push(entry); pickables.push(btn, lbl);
+  caps.forEach((cap) => {
+    const [r, c] = cell(cap.centre), key = CALC_LAYOUT[r][c];
+    // "=" is the one accent key
+    const col = key === '=' ? 0x1f5c45 : cap.col;
+    const mat = cap.mat.clone();
+    mat.color.setHex(col); mat.emissive = new THREE.Color(col); mat.emissiveIntensity = 0;
+    const bg = new THREE.Group();
+    bg.position.copy(at(cap.centre));
+    const btn = sh(new THREE.Mesh(cap.geo.clone().scale(S, S, S), mat));
+    bg.add(btn);
+    // this key's symbol pieces, grouped around their own middle
+    const mine = pieces.filter((p) => { const [pr, pc] = cell(p.centre); return pr === r && pc === c; });
+    const mid = mine.reduce((v, p) => v.add(at(p.centre)), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, mine.length));
+    const txt = new THREE.Color(key === '=' ? 0xffffff : mine[0] ? mine[0].mat.color : 0xffffff);
+    const lblMat = new THREE.MeshBasicMaterial({ color: txt });
+    const lbl = new THREE.Group();
+    const lblHome = mid.clone().sub(bg.position);
+    lbl.position.copy(lblHome);
+    mine.forEach((p) => {
+      const m = new THREE.Mesh(p.geo.clone().scale(S, S, S), lblMat);
+      m.position.copy(at(p.centre)).sub(mid);
+      m.userData.entry = null;
+      lbl.add(m);
     });
+    bg.add(lbl);
+    inner.add(bg);
+    const entry = { key, group: bg, mat, baseY: bg.position.y, btn, lbl, lblMat, lblHome, txt, glyph: new THREE.Color(0x1f5c45), hx: bg.position.x, hz: bg.position.z, r, c, idx: 0 };
+    btn.userData.entry = entry; lbl.children.forEach((m) => { m.userData.entry = entry; });
+    buttons.push(entry); pickables.push(btn, ...lbl.children);
   });
+  buttons.sort((p, q) => p.r - q.r || p.c - q.c).forEach((b, i) => { b.idx = i; });
+
   // ---------- assembly ----------
   const clip = new THREE.Plane(), clipLocal = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
-  inner.children.forEach((o) => {
-    if (o.isMesh && o.material && !buttons.some((b) => b.group === o)) o.material.clippingPlanes = [clip];
-  });
+  inner.children.forEach((o) => { if (o.isMesh) o.material.clippingPlanes = [clip]; });
   // glowing slice that sweeps across while the body is scanned in
   const scan = new THREE.Mesh(new THREE.BoxGeometry(BW + 0.08, BH + 0.06, 0.012),
-    new THREE.MeshBasicMaterial({ color: 0xe4572e, transparent: true, opacity: 0.85, toneMapped: false }));
+    new THREE.MeshBasicMaterial({ color: 0x2f8a63, transparent: true, opacity: 0.85, toneMapped: false }));
   scan.position.y = BH / 2;
   inner.add(scan);
+  const z0 = buttons[0].hz, gz = (buttons[buttons.length - 1].hz - z0) / 4;
   const keyCz = z0 + 2 * gz, hoverY = BH + 0.55, ring = new THREE.Vector3(), hov = new THREE.Vector3(), land = new THREE.Vector3(), p3 = new THREE.Vector3();
   const riseSpan = CASM.rise[1] - CASM.rise[0] - 0.08;
   // rise order: bottom row first, so the keypad fills upwards towards the display
-  buttons.forEach((b) => { b.order = (4 - Math.round((b.hz - z0) / gz)) * 4 + Math.round((b.hx - x0) / gx); b.ph = b.idx * 1.7; });
+  buttons.forEach((b) => { b.order = (4 - b.r) * 4 + b.c; b.ph = b.idx * 1.7; });
   let settled = false;
 
-  // a: 0 (numbers floating) → 1 (built, powered, sum typed). spread shrinks the ring on phones.
+  // a: 0 (symbols floating) → 1 (built, powered, sum typed). spread shrinks the ring on phones.
   function assemble(a, t, spread = 1) {
     inner.updateMatrixWorld(true);
     const pr = easeIO(seg(a, ...CASM.print));
@@ -140,25 +151,25 @@ export function buildCalculator() {
     if (done && settled) return;
     settled = done;
     const R = (1.55 - 0.3 * easeOut(seg(a, ...CASM.ring))) * spread;
+    const n = buttons.length;
     buttons.forEach((b) => {
-      const n = buttons.length;
       const pg = easeIO(seg(a, CASM.gather[0] + (b.idx / n) * 0.14, CASM.gather[0] + (b.idx / n) * 0.14 + 0.2));
       const r0 = CASM.rise[0] + (b.order / (n - 1)) * riseSpan;
       const prr = seg(a, r0, r0 + 0.08), pre = easeOut(prr);
       // cap rises out of the body
       b.btn.visible = prr > 0;
-      b.group.position.y = b.baseY - 0.095 * (1 - pre);
-      // glyph: ring → hover over its slot → down onto the rising cap (positions relative to the cap group)
+      b.group.position.y = b.baseY - 0.07 * (1 - pre);
+      // symbol: ring → hover over its key → down onto the rising cap (positions relative to the cap group)
       const th = (b.idx / n) * Math.PI * 2 + t * 0.3 + a * 5;
       ring.set(Math.cos(th) * R, hoverY + 0.2 + Math.sin(th * 2 + t * 0.8) * 0.12, keyCz + Math.sin(th) * R * 0.85);
-      hov.set(b.hx, hoverY, b.hz);
-      land.set(b.hx, b.group.position.y + 0.039, b.hz);
+      hov.set(b.hx + b.lblHome.x, hoverY, b.hz + b.lblHome.z);
+      land.copy(b.group.position).add(b.lblHome);
       p3.lerpVectors(ring, hov, pg);
       p3.y += Math.sin(pg * Math.PI) * 0.25;
       if (prr > 0) p3.lerpVectors(hov, land, easeIO(prr));
       b.lbl.position.set(p3.x - b.hx, p3.y - b.group.position.y, p3.z - b.hz);
       const wob = (1 - pg) * (1 - prr);
-      b.lbl.rotation.set(-Math.PI / 2 + Math.sin(t * 0.9 + b.ph) * 0.4 * wob, 0, (th + Math.sin(t + b.ph)) * wob);
+      b.lbl.rotation.set(Math.sin(t * 0.9 + b.ph) * 0.4 * wob, (th + Math.sin(t + b.ph)) * wob, 0);
       b.lbl.scale.setScalar(prr > 0 ? 1.3 - 0.3 * pre : 1.9 - 0.6 * pg);
       b.lblMat.color.copy(b.glyph).lerp(b.txt, pre);
     });

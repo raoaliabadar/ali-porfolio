@@ -24,9 +24,9 @@ const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
 scene.environmentIntensity = 0.9;
-scene.add(new THREE.HemisphereLight(0xfff6ea, 0xd9c8b0, 0.7));
-const key = new THREE.DirectionalLight(0xfff1de, 1.8); key.position.set(-4, 8, 8); scene.add(key);
-const rim = new THREE.DirectionalLight(0xffd9b8, 0.8); rim.position.set(6, 2, -4); scene.add(rim);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xdfe6e2, 0.75));
+const key = new THREE.DirectionalLight(0xffffff, 1.8); key.position.set(-4, 8, 8); scene.add(key);
+const rim = new THREE.DirectionalLight(0xeaf2ee, 0.8); rim.position.set(6, 2, -4); scene.add(rim);
 
 const FOV = 32;
 const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 0.1, 100);
@@ -352,4 +352,4 @@ function tick() {
   requestAnimationFrame(tick);
 }
 tick();
-window.__portfolio = { L, C, P, asm, cAsm, crk, calc };
+window.__portfolio = { L, C, P, asm, cAsm, crk, calc, pins: { hero: heroPin, steps: stepsPin, calc: calcPin } };

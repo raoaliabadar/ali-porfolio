@@ -57,6 +57,10 @@ export class Calculator {
         this.cur = this.fmt(r);
         this.prev = null; this.op = null; this.fresh = true;
       }
+    } else if (k === 'CE') {
+      this.cur = '0'; this.fresh = false;
+    } else if (k === '√') {
+      this.cur = this.fmt(Math.sqrt(parseFloat(this.cur))); this.fresh = true;
     } else if (k === 'C') {
       return this.reset();
     } else if (k === '±') {
