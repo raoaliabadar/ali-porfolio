@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { makeCanvas, canvasTex } from './textures.js';
+import { iconFly } from './laptop.js';
 
 // ================= Hero icon buttons =================
-// A fixed 4 × 3 grid of financial / notification icons shown before the laptop assembles.
-// They pop in one after another (button-style), then press down and disappear in place as
-// the keyboard forms. Positions never change: only scale and depth move.
+// A 4 × 3 grid of financial / notification icons shown before the laptop assembles.
+// They pop in one after another (button-style). On scroll each one presses like a key, then
+// flies onto its own spot of the laptop keyboard, lies flat and turns into keys there.
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const seg = (a, s, e) => clamp01((a - s) / (e - s));
 const backOut = (t, s = 1.9) => 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2);
 const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 const COLS = 4, ROWS = 3;
 const PALETTE = [0x1f5c45, 0xe4572e, 0xb8862a, 0x3f6fd8];
@@ -112,7 +114,7 @@ export function buildIconGrid() {
     const shadow = new THREE.Mesh(shadowGeo, shadowMat);
     shadow.position.set(0.06, -0.12, -0.2);
     holder.add(shadow, tile);
-    holder.userData = { c, r, i, tile, shadow };
+    holder.userData = { c, r, i, tile, shadow, glyphMat: glyph.material, grid: new THREE.Vector3(), size: 1 };
     group.add(holder);
     return holder;
   });
@@ -122,31 +124,52 @@ export function buildIconGrid() {
     group.position.set(cx, cy, z);
     tiles.forEach((h) => {
       const { c, r } = h.userData;
-      h.position.set((c - (COLS - 1) / 2) * cell, ((ROWS - 1) / 2 - r) * cell, 0);
-      h.scale.setScalar(cell * 0.72);
+      h.userData.grid.set((c - (COLS - 1) / 2) * cell, ((ROWS - 1) / 2 - r) * cell, 0);
+      h.userData.size = cell * 0.72;
+      h.position.copy(h.userData.grid);
+      h.scale.setScalar(h.userData.size);
     });
   }
 
-  // shown: seconds since the page became ready (pop-in), a: hero assembly progress (press-out)
-  function update(shown, a) {
+  // shown: seconds since the page became ready (pop-in), a: hero assembly progress,
+  // target(i, pos, quat) → world position / orientation of keyboard spot i, returns the key size (world)
+  const tPos = new THREE.Vector3(), tQuat = new THREE.Quaternion(), qI = new THREE.Quaternion();
+  function update(shown, a, target) {
     let any = false;
+    group.updateMatrixWorld(true);
     tiles.forEach((h) => {
-      const { i, tile, shadow } = h.userData;
+      const { i, tile, shadow, glyphMat, grid, size } = h.userData;
       const pin = seg(shown, 1.0 + i * 0.12, 1.0 + i * 0.12 + 0.5); // starts as the loader curtain lifts
-      const pout = seg(a, 0.02 + i * 0.02, 0.02 + i * 0.02 + 0.08);
+      const [f0, f1] = iconFly(i);
+      const pf = seg(a, f0, f1);
       // pop in like a key: grows with a slight overshoot and comes forward
       let s = pin > 0 ? 0.5 + 0.5 * backOut(pin) : 0;
       let z = -0.35 * (1 - easeOut(pin));
-      // press out: dips like a pressed key, then shrinks away where it stands
-      if (pout > 0) {
-        if (pout < 0.4) { s *= 1 - 0.1 * (pout / 0.4); z -= 0.12 * (pout / 0.4); }
-        else { s *= 0.9 * (1 - easeOut((pout - 0.4) / 0.6)); z -= 0.12; }
+      h.position.copy(grid); h.quaternion.identity(); h.scale.setScalar(size);
+      glyphMat.opacity = 1; shadow.visible = true;
+      if (pf > 0) {
+        // 1) press like a key ...
+        const press = Math.min(1, pf / 0.15);
+        s *= 1 - 0.1 * Math.sin(press * Math.PI);
+        z -= 0.12 * Math.sin(press * Math.PI);
+        // 2) ... then fly onto its spot on the keyboard, lie flat and shrink to key size
+        const q = seg(pf, 0.15, 1), e = easeIO(q);
+        if (q > 0) {
+          const keySize = target(i, tPos, tQuat);
+          h.parent.worldToLocal(tPos);
+          h.position.lerpVectors(grid, tPos, e);
+          h.position.z += Math.sin(q * Math.PI) * 0.6; // arcs towards the viewer on the way
+          h.quaternion.slerpQuaternions(qI, tQuat, e);
+          h.scale.setScalar(size + (keySize - size) * e);
+          s *= 1 - seg(q, 0.82, 1); // melts into the keys at the very end
+          glyphMat.opacity = 1 - seg(q, 0.55, 0.9);
+          shadow.visible = q < 0.25;
+        }
       }
       h.visible = s > 0.005;
       tile.scale.setScalar(Math.max(s, 0.0001));
       tile.position.z = z;
       shadow.scale.setScalar(Math.max(s, 0.0001));
-      shadow.material.opacity = 1;
       any = any || h.visible;
     });
     group.visible = any;

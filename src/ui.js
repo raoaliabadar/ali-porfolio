@@ -65,10 +65,12 @@ export function initUI({ onReady, pressKey, setMode }) {
   wrapChars(h);
   const utl = gsap.timeline({ scrollTrigger: { trigger: '#unify', start: 'top top', end: '+=140%', pin: true, scrub: 0.8 } });
   utl.to('#unifyText .ch', { opacity: 1, stagger: 0.04, ease: 'none', duration: 0.4 }, 0);
+  // on phones the cards stay in the space above and below the heading, so they never cover it
+  const phone = matchMedia('(max-width:860px)').matches;
   document.querySelectorAll('.fcard').forEach((c, i) => {
-    const sp = parseFloat(c.dataset.speed);
-    utl.fromTo(c, { y: 380 * sp, rotate: (i % 2 ? 1 : -1) * 8 * sp, scale: 0.85 },
-      { y: -420 * sp, rotate: (i % 2 ? -1 : 1) * 4, scale: 1, ease: 'none', duration: 1 }, 0);
+    const sp = parseFloat(c.dataset.speed), up = phone ? 24 : 380, down = phone ? 24 : 420;
+    utl.fromTo(c, { y: up * sp, rotate: (i % 2 ? 1 : -1) * (phone ? 3 : 8) * sp, scale: 0.85 },
+      { y: -down * sp, rotate: (i % 2 ? -1 : 1) * (phone ? 2 : 4), scale: 1, ease: 'none', duration: 1 }, 0);
   });
 
   // ---------- 2) STEPS: pinned list (Audit / Analyse / Automate) drives the laptop screen ----------
@@ -123,6 +125,9 @@ export function initUI({ onReady, pressKey, setMode }) {
       scrollTrigger: { trigger: c, containerAnimation: htw, start: 'left right', end: 'right left', scrub: true },
     });
   });
+
+  // ---------- CRACK: held in place while the laptop comes in, zooms and its screen breaks (main.js) ----------
+  const crackPin = ScrollTrigger.create({ trigger: '#crack', start: 'top top', end: '+=180%', pin: true });
 
   // ---------- CALC: held in place while the calculator builds itself (main.js reads the progress) ----------
   const calcPin = ScrollTrigger.create({ trigger: '#calc', start: 'top top', end: '+=160%', pin: true });
@@ -207,5 +212,5 @@ export function initUI({ onReady, pressKey, setMode }) {
     el.addEventListener('pointerleave', () => cur2.classList.remove('big'));
   });
 
-  return { heroPin, calcPin };
+  return { heroPin, crackPin, calcPin };
 }

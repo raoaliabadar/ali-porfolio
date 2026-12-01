@@ -131,6 +131,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
 .c1{background:var(--green)}.c2{background:#b8441f}.c3{background:var(--ink)}.c4{background:#2f5cc0}
 
 /* ---------- calculator ---------- */
+.crack{height:100vh}
 .calc{min-height:100vh;display:flex;align-items:center}
 .calc-text{width:44vw}
 .calc-text h2{font-size:clamp(48px,6vw,100px);line-height:.95}
@@ -195,6 +196,20 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
   .pcard .viz{display:none}
   .fcard{transform-origin:center;font-size:13px;padding:12px 14px}.fcard b{font-size:22px}.fcard:nth-of-type(n+5){display:none}
   .unify h2{font-size:15vw}
+  .fcard:nth-of-type(1){left:5%!important;top:11%!important;right:auto!important;bottom:auto!important}
+  .fcard:nth-of-type(2){right:5%!important;top:23%!important;left:auto!important;bottom:auto!important}
+  .fcard svg{width:140px;height:auto}
+  .fcard:nth-of-type(3){left:5%!important;bottom:4%!important;top:auto!important;right:auto!important}
+  .fcard:nth-of-type(4){right:5%!important;bottom:22%!important;top:auto!important;left:auto!important}
+}
+/* short phones: not enough room above and below the heading for four cards */
+@media (max-width:860px) and (max-height:700px){
+  .fcard:nth-of-type(2){display:none}
+  .fcard:nth-of-type(3){bottom:2%!important}
+  .fcard:nth-of-type(4){bottom:20%!important}
+}
+@media (max-width:860px) and (max-height:660px){
+  .fcard:nth-of-type(4){display:none}
 }
 </style>
 </head>
@@ -291,6 +306,9 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
         <div class="meta"><div class="tags"><span>Spreadsheets</span><span>Baserow</span></div><span class="kind">Demonstration</span></div></article>
     </div>
   </section>
+
+  <!-- SCREEN BREAK: the laptop comes in, the view pushes into its screen and the glass shatters (3D only) -->
+  <section class="crack" id="crack" aria-hidden="true"></section>
 
   <!-- CALCULATOR -->
   <section class="calc wrap" id="calc">

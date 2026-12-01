@@ -93,7 +93,25 @@ export function createScreen() {
     return out.length ? out : [''];
   }
 
+  // crack overlay: { impact: [x, y], lines: [[x0, y0, x1, y1], ...] } in canvas px, or null
+  let crack = null;
+  const setCrack = (c) => { crack = c; };
   function draw(time, power, bootT, mode = 'dash', modeT = 9) {
+    drawBase(time, power, bootT, mode, modeT);
+    if (!crack) return;
+    const [ix, iy] = crack.impact;
+    const burst = g.createRadialGradient(ix, iy, 0, ix, iy, 70);
+    burst.addColorStop(0, 'rgba(255,255,255,0.85)'); burst.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = burst; g.beginPath(); g.arc(ix, iy, 70, 0, 7); g.fill();
+    g.lineCap = 'round';
+    [['rgba(20,20,24,0.55)', 4.5, 1.5], ['rgba(255,255,255,0.95)', 2, 0]].forEach(([col, lw, off]) => {
+      g.strokeStyle = col; g.lineWidth = lw; g.beginPath();
+      crack.lines.forEach(([x0, y0, x1, y1]) => { g.moveTo(x0 + off, y0 + off); g.lineTo(x1 + off, y1 + off); });
+      g.stroke();
+    });
+    tex.needsUpdate = true;
+  }
+  function drawBase(time, power, bootT, mode, modeT) {
     g.clearRect(0, 0, W, H);
     if (!power) {
       const rg = g.createLinearGradient(0, 0, W, H);
@@ -364,7 +382,7 @@ export function createScreen() {
       g.globalAlpha = 1;
     }
   }
-  return { tex, draw };
+  return { tex, draw, setCrack, W, H };
 }
 
 // ---------- chart cards for glass panels ----------

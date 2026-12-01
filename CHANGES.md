@@ -3,6 +3,33 @@
 Live site: https://raoali-accounting.vercel.app
 Repo: https://github.com/raoaliabadar/ali-porfolio
 
+## 2026-12-01: icons become the laptop, and a screen-break transition
+
+**Hero: the icon buttons now turn into the laptop.** After popping in one by one, each icon presses like a key, then flies onto its own spot on the laptop keyboard (the 4 × 3 icon grid maps onto the keyboard), lies flat, shrinks to key size and melts into the keys. The keys appear around the spot where each icon landed and ripple outwards, then the deck, trackpad, hinge, lid, screen and coins follow as before.
+
+**New section between "Selected work" and the calculator: the screen breaks** (`#crack`, pinned for 180%, 3D only, `aria-hidden`):
+1. The laptop slides in and faces you, with the dashboard running.
+2. The view pushes into it until the screen fills most of the window.
+3. Cracks spread across the glass from an impact point.
+4. The glass shatters: the pieces (each still showing its part of the dashboard) fly towards you, spin and fade.
+5. The laptop drops away, and the calculator section comes up on a clean page.
+Scrolling back up reverses every step. The zoom and drop are driven from the pin's progress, so a refresh in the middle restores the same frame.
+
+Checked at 1440×900 and 390×844 (plus the earlier phone sizes): no console errors, no horizontal overflow, calculator still `22,500` / `40,000`.
+
+## 2026-12-01: phone pass
+
+Every section was checked on phones (360×640, 360×740, 375×667, 390×844, 414×896) and these were fixed:
+
+| Where | Problem | Fix |
+|---|---|---|
+| Accurate numbers (unify) | The floating cards flew straight across the heading and hid it | On phones the cards stay in the space above and below the heading and only drift a little. On short phones (under 700px tall) one card is hidden, because four do not fit without touching the heading. The chart card is a bit smaller on phones. |
+| Into "What I do" | The laptop came down from the top, across "Reconcile" and its description | On phones it now slides in from the left once the text is nearly in place, rising with it |
+| Out of "What I do" | The laptop dropped down across the "Toolkit." heading | It now slides out to the right (phones and desktop) and is gone before Toolkit arrives |
+| Calculator | On shorter phones the bottom of the calculator touched the screen edge; leaving the section it crossed the text and demo buttons | On phones it is now fitted below the text like the laptop, fully on screen, and leaves to the right |
+
+Desktop was re-checked at 1440×900 and is unchanged apart from the laptop leaving to the right after "What I do".
+
 ## 2026-12-01: icon buttons replace the floating keys
 
 The hero no longer starts with loose black keyboard keys floating around. Instead:

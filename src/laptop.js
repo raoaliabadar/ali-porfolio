@@ -21,9 +21,12 @@ const seeded = (seed) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
+// hero icon i (4 × 3 grid) flies onto the keyboard over this part of a
+export const iconFly = (i) => [0.03 + i * 0.022, 0.03 + i * 0.022 + 0.16];
+
 // assembly timeline, as fractions of a
 export const ASM = {
-  keys: [0.3, 0.62], keyDur: 0.09,
+  keys: [0.2, 0.55], keyDur: 0.08,
   deck: [0.46, 0.66], pad: [0.55, 0.7], hinge: [0.6, 0.72], lid: [0.64, 0.82], open: [0.82, 1], coins: [0.8, 0.98],
 };
 
@@ -96,14 +99,20 @@ export function buildLaptop() {
   });
   const KEY_Y = BH + 0.016;
 
-  // the order keys settle in: centre outwards, with a little jitter
+  // 12 keyboard spots, one per hero icon (same 4 × 3 layout). Each key appears soon after the
+  // icon nearest to it lands, rippling outwards from there.
+  const spots = [];
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) spots.push(new THREE.Vector3((c - 1.5) * 0.75, KEY_Y, kbCz + (r - 1) * 0.38));
   const rnd = seeded(20261201);
+  let keysEnd = 0;
   keys.forEach((k) => {
-    k.order = Math.hypot(k.x, (k.z - kbCz) * 1.8) + rnd() * 0.55;
+    let best = 0, bd = 1e9;
+    spots.forEach((sp, j) => { const d = Math.hypot(k.x - sp.x, k.z - sp.z); if (d < bd) { bd = d; best = j; } });
+    k.delay = iconFly(best)[1] - 0.03 + bd * 0.1 + rnd() * 0.01;
+    keysEnd = Math.max(keysEnd, k.delay + ASM.keyDur);
     k.pos = new THREE.Vector3(); k.q = new THREE.Quaternion(); k.s = 1;
   });
-  const span = ASM.keys[1] - ASM.keys[0] - ASM.keyDur;
-  [...keys].sort((p, q) => p.order - q.order).forEach((k, i, arr) => { k.delay = ASM.keys[0] + (i / (arr.length - 1)) * span; });
+  ASM.keys[1] = keysEnd;
 
   const inst = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 0.03, 1, 2, 0.08), keyMat, keys.length);
   inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -249,5 +258,92 @@ export function buildLaptop() {
 
   // meshes that define the finished laptop's footprint (used to fit it on screen)
   const fitMeshes = [base, lid, ...coins];
-  return { group, lidPivot, screen, assemble, fitMeshes };
+  // ---------- screen break: crack lines on the screen, then the glass shatters towards the viewer ----------
+  const shardMat = new THREE.MeshBasicMaterial({ map: screen.tex, toneMapped: false, transparent: true, side: THREE.DoubleSide });
+  const shardGroup = new THREE.Group();
+  shardGroup.rotation.x = Math.PI / 2; shardGroup.position.set(0, -0.0045, scr.position.z);
+  shardGroup.visible = false;
+  lidPivot.add(shardGroup);
+  const frnd = seeded(4242);
+  const impact = new THREE.Vector2(sw * 0.08, shh * 0.06);
+  const hw = sw / 2, hh = shh / 2;
+  const corners = [[hw, hh], [-hw, hh], [-hw, -hh], [hw, -hh]].map(([x, y]) => Math.atan2(y - impact.y, x - impact.x));
+  const angles = [...corners];
+  for (let i = 0; i < 9; i++) angles.push((i / 9) * Math.PI * 2 + (frnd() - 0.5) * 0.45);
+  angles.sort((p, q) => p - q);
+  const RINGS = [0, 0.15, 0.36, 0.64, 1];
+  // fracture points: rays from the impact to the screen edge, cut by jittered rings
+  const pts = angles.map((ang) => {
+    const dx = Math.cos(ang), dy = Math.sin(ang);
+    const tx2 = dx > 0 ? (hw - impact.x) / dx : dx < 0 ? (-hw - impact.x) / dx : 1e9;
+    const ty2 = dy > 0 ? (hh - impact.y) / dy : dy < 0 ? (-hh - impact.y) / dy : 1e9;
+    const D = Math.min(tx2, ty2);
+    return RINGS.map((f, j) => {
+      const ff = j === 0 || j === RINGS.length - 1 ? f : f + (frnd() - 0.5) * 0.08;
+      return new THREE.Vector2(impact.x + dx * D * ff, impact.y + dy * D * ff);
+    });
+  });
+  const shards = [];
+  for (let k = 0; k < pts.length; k++) {
+    const a1 = pts[k], a2 = pts[(k + 1) % pts.length];
+    for (let j = 0; j < RINGS.length - 1; j++) {
+      const poly = [a1[j], a2[j], a2[j + 1], a1[j + 1]];
+      const c = poly.reduce((acc, p) => acc.add(p), new THREE.Vector2()).multiplyScalar(0.25);
+      const pos = [], uv = [];
+      poly.forEach((p) => { pos.push(p.x - c.x, p.y - c.y, 0); uv.push(p.x / sw + 0.5, p.y / shh + 0.5); });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex([0, 1, 2, 0, 2, 3]);
+      const m = new THREE.Mesh(geo, shardMat);
+      m.position.set(c.x, c.y, 0);
+      const dir = c.clone().sub(impact); if (dir.lengthSq() < 1e-6) dir.set(0, 1); dir.normalize();
+      m.userData = { home: m.position.clone(), dir, r: frnd(), axis: new THREE.Vector3(frnd() - 0.5, frnd() - 0.5, frnd() - 0.5).normalize(), ring: j };
+      shardGroup.add(m); shards.push(m);
+    }
+  }
+  // crack lines in canvas px, revealed with c (0..1): rays first, then the rings between them
+  const toPx = (p) => [(p.x / sw + 0.5) * screen.W, (0.5 - p.y / shh) * screen.H];
+  const crackLines = (c) => {
+    const lines = [];
+    pts.forEach((ray, k) => {
+      const reach = Math.min(1, c * 1.5) * (RINGS.length - 1);
+      for (let j = 0; j < RINGS.length - 1 && j < reach; j++) {
+        const f = Math.min(1, reach - j), p0 = ray[j], p1 = ray[j + 1];
+        const e = new THREE.Vector2().lerpVectors(p0, p1, f);
+        lines.push([...toPx(p0), ...toPx(e)]);
+      }
+      const next = pts[(k + 1) % pts.length];
+      for (let j = 1; j < RINGS.length - 1; j++) if (c > 0.35 + j * 0.15) lines.push([...toPx(ray[j]), ...toPx(next[j])]);
+    });
+    return lines;
+  };
+  const impactPx = toPx(impact);
+  // c: cracks spreading (0..1), s: shatter (0..1)
+  function breakScreen(c, s) {
+    screen.setCrack(c > 0 && s < 1 ? { impact: impactPx, lines: crackLines(c) } : null);
+    const shattered = s > 0;
+    scr.visible = !shattered; gloss.visible = !shattered;
+    shardGroup.visible = shattered && s < 1;
+    if (!shardGroup.visible) return;
+    shardMat.opacity = 1 - seg(s, 0.55, 1);
+    shards.forEach((m) => {
+      const { home, dir, r, axis, ring } = m.userData;
+      const k = seg(s, ring * 0.06, 1); // inner pieces go first
+      m.position.set(home.x + dir.x * k * k * (0.6 + r), home.y + dir.y * k * k * (0.6 + r) - k * k * 1.4, k * (1.2 + 2.6 * r));
+      m.quaternion.setFromAxisAngle(axis, k * (3 + 4 * r));
+    });
+  }
+
+  // world position + orientation of keyboard spot i (tile lying flat on the keys); returns key size in world units
+  const qFlat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), wq = new THREE.Quaternion(), ws = new THREE.Vector3();
+  function spotWorld(i, pos, quat) {
+    group.updateMatrixWorld(true);
+    pos.copy(spots[i]); group.localToWorld(pos);
+    group.matrixWorld.decompose(v, wq, ws);
+    quat.copy(wq).multiply(qFlat);
+    return 0.2 * ws.x;
+  }
+
+  return { group, lidPivot, screen, assemble, fitMeshes, spotWorld, breakScreen, screenMesh: scr };
 }
