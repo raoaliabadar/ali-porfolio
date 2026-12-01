@@ -68,9 +68,10 @@ export function initUI({ onReady, pressKey, setMode }) {
   // on phones the cards stay in the space above and below the heading, so they never cover it
   const phone = matchMedia('(max-width:860px)').matches;
   document.querySelectorAll('.fcard').forEach((c, i) => {
-    const sp = parseFloat(c.dataset.speed), up = phone ? 24 : 380, down = phone ? 24 : 420;
-    utl.fromTo(c, { y: up * sp, rotate: (i % 2 ? 1 : -1) * (phone ? 3 : 8) * sp, scale: 0.85 },
-      { y: -down * sp, rotate: (i % 2 ? -1 : 1) * (phone ? 2 : 4), scale: 1, ease: 'none', duration: 1 }, 0);
+    // cards drift from above to below, tilting in 3D as they pass, like cards dropped onto a desk
+    const sp = parseFloat(c.dataset.speed), above = phone ? 24 : 420, below = phone ? 24 : 380, side = i % 2 ? 1 : -1;
+    utl.fromTo(c, { y: -above * sp, rotate: side * (phone ? 3 : 7) * sp, rotationX: phone ? 0 : 28, rotationY: side * (phone ? 0 : 18), scale: 0.88, transformPerspective: 900 },
+      { y: below * sp, rotate: -side * (phone ? 2 : 3), rotationX: phone ? 0 : -14, rotationY: -side * (phone ? 0 : 8), scale: 1, transformPerspective: 900, ease: 'none', duration: 1 }, 0);
   });
 
   // ---------- 2) STEPS: pinned list (Reconcile / Report / Automate) drives the laptop screen, then the screen breaks ----------

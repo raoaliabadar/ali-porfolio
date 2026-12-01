@@ -21,6 +21,9 @@ export function rr(g, x, y, w, h, r) {
   g.closePath();
 }
 
+// repeatable pseudo-random number in 0..1 for a pair of numbers
+const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+
 const C = {
   ink: '#17201c', mut: '#6f7a75', green: '#1f5c45', green2: '#3f8a6b', terra: '#5fa585', gold: '#a9cdbb',
   paper: '#fafbfa', card: '#ffffff', line: '#e6ebe8',
@@ -99,17 +102,63 @@ export function createScreen() {
   function draw(time, power, bootT, mode = 'dash', modeT = 9) {
     drawBase(time, power, bootT, mode, modeT);
     if (!crack) return;
-    const [ix, iy] = crack.impact;
-    const burst = g.createRadialGradient(ix, iy, 0, ix, iy, 70);
-    burst.addColorStop(0, 'rgba(255,255,255,0.85)'); burst.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = burst; g.beginPath(); g.arc(ix, iy, 70, 0, 7); g.fill();
-    g.lineCap = 'round';
-    [['rgba(20,20,24,0.55)', 4.5, 1.5], ['rgba(255,255,255,0.95)', 2, 0]].forEach(([col, lw, off]) => {
+    const [ix, iy] = crack.impact, dead = crack.dead || 0;
+    if (dead > 0) drawDeadPanel(time, ix, iy, dead, crack.holes || []);
+    // glass cracks: jagged lines with a dark edge and a bright refraction line, plus hairline branches
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    const jag = (x0, y0, x1, y1, amp) => {
+      const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(len / 18));
+      const nx = -(y1 - y0) / (len || 1), ny = (x1 - x0) / (len || 1);
+      g.moveTo(x0, y0);
+      for (let i = 1; i <= n; i++) {
+        const f = i / n, j = i === n ? 0 : (hash(x0 * 0.37 + i * 1.7, y0 * 0.53) - 0.5) * amp;
+        g.lineTo(x0 + (x1 - x0) * f + nx * j, y0 + (y1 - y0) * f + ny * j);
+      }
+    };
+    [['rgba(10,12,14,0.45)', 2.2, 1], ['rgba(255,255,255,0.85)', 0.9, 0]].forEach(([col, lw, off]) => {
       g.strokeStyle = col; g.lineWidth = lw; g.beginPath();
-      crack.lines.forEach(([x0, y0, x1, y1]) => { g.moveTo(x0 + off, y0 + off); g.lineTo(x1 + off, y1 + off); });
+      crack.lines.forEach(([x0, y0, x1, y1]) => {
+        jag(x0 + off, y0 + off, x1 + off, y1 + off, 9);
+        // a short hairline branching off the middle of longer cracks
+        const len = Math.hypot(x1 - x0, y1 - y0);
+        if (len > 120) {
+          const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, a = Math.atan2(y1 - y0, x1 - x0) + (hash(x0, y1) > 0.5 ? 0.7 : -0.7);
+          jag(mx + off, my + off, mx + Math.cos(a) * len * 0.22 + off, my + Math.sin(a) * len * 0.22 + off, 5);
+        }
+      });
       g.stroke();
     });
+    // crushed glass at the point of impact
+    const burst = g.createRadialGradient(ix, iy, 0, ix, iy, 46);
+    burst.addColorStop(0, 'rgba(255,255,255,0.9)'); burst.addColorStop(0.5, 'rgba(230,236,240,0.35)'); burst.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = burst; g.beginPath(); g.arc(ix, iy, 46, 0, 7); g.fill();
     tex.needsUpdate = true;
+  }
+  // a broken LCD: black ink bleeding out from the impact, stuck coloured columns, flicker, then dark
+  function drawDeadPanel(time, ix, iy, dead, holes) {
+    const ink = Math.min(1, dead * 1.6);
+    for (let i = 0; i < 7; i++) {
+      const a = hash(i, 3.1) * 6.283, d = 40 + hash(i, 7.7) * 260;
+      const bx = ix + Math.cos(a) * d * ink, by = iy + Math.sin(a) * d * ink * 0.7, r = (60 + hash(i, 1.3) * 150) * ink;
+      const rg = g.createRadialGradient(bx, by, 0, bx, by, r);
+      rg.addColorStop(0, 'rgba(0,0,0,0.97)'); rg.addColorStop(0.78, 'rgba(4,4,8,0.92)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = rg; g.beginPath(); g.arc(bx, by, r, 0, 7); g.fill();
+    }
+    const cols = ['#ff2bd6', '#28ff8a', '#ffffff', '#2b7bff', '#ffe23d'];
+    for (let i = 0; i < 9; i++) {
+      const x = (hash(i, 9.9) * W) | 0, w = 1 + ((hash(i, 2.2) * 4) | 0);
+      g.globalAlpha = Math.min(1, dead * 3) * (0.55 + 0.45 * Math.sin(time * 40 + i));
+      g.fillStyle = cols[i % cols.length]; g.fillRect(x, 0, w, H);
+    }
+    g.globalAlpha = 1;
+    holes.forEach((poly) => {
+      g.fillStyle = '#020203'; g.beginPath();
+      poly.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.closePath(); g.fill();
+    });
+    const flicker = dead > 0.3 && dead < 0.5 && Math.sin(time * 70) > 0.6 ? 0.35 : 0;
+    g.fillStyle = `rgba(2,2,3,${Math.min(1, Math.max(flicker, (dead - 0.45) / 0.4))})`;
+    g.fillRect(0, 0, W, H);
   }
   function drawBase(time, power, bootT, mode, modeT) {
     g.clearRect(0, 0, W, H);

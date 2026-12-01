@@ -116,8 +116,8 @@ function fitScreen(s, band, mob, maxScale, cover = false) {
 }
 function layoutCrack(vw, vh, mob) {
   fitLaptop(P.crack, { x0: vw * (mob ? 0.06 : 0.22), x1: vw * (mob ? 0.94 : 0.78), y0: vh * 0.2, y1: vh * 0.8 }, mob, mob ? 0.8 : 1.4);
-  // the screen covers the whole window (a little past every edge), so the page itself seems to break
-  fitScreen(P.crackZoom, { x0: -vw * 0.08, x1: vw * 1.08, y0: -vh * 0.08, y1: vh * 1.08 }, mob, 60, true);
+  // push in until the screen is most of the window, with the laptop's frame still in view
+  fitScreen(P.crackZoom, mob ? { x0: vw * 0.04, x1: vw * 0.96, y0: vh * 0.18, y1: vh * 0.7 } : { x0: vw * 0.17, x1: vw * 0.83, y0: vh * 0.12, y1: vh * 0.78 }, mob, 60);
 }
 const rel = (el, sec) => { const a = el.getBoundingClientRect(), b = sec.getBoundingClientRect(); return { top: a.top - b.top, bottom: a.bottom - b.top, left: a.left, right: a.right }; };
 function layoutPoses() {
@@ -183,6 +183,26 @@ function click() {
     o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.04);
   } catch (e) { /* ignore */ }
 }
+// a short dot-matrix buzz while the tape prints
+function printSound() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const n = audioCtx.sampleRate * 0.35, buf = audioCtx.createBuffer(1, n, audioCtx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (Math.sin(i / 90) > 0 ? 1 : 0.25) * (1 - i / n);
+    const src = audioCtx.createBufferSource(), g = audioCtx.createGain(), f = audioCtx.createBiquadFilter();
+    f.type = 'bandpass'; f.frequency.value = 3200; g.gain.value = 0.05;
+    src.buffer = buf; src.connect(f).connect(g).connect(audioCtx.destination); src.start();
+  } catch (e) { /* ignore */ }
+}
+// prints the finished sum on the paper tape
+let lastPrinted = '';
+function printTape(silent) {
+  // the scroll demo can replay the same sum; print it once
+  if (!calc.expr.endsWith('=') || (silent && calc.expr === lastPrinted)) return;
+  lastPrinted = calc.expr;
+  calc3d.tape.print(calc.expr, lastLCD[1]);
+  if (!silent) printSound();
+}
 function pressKey(k, silent = false) {
   const e = calc3d.buttons.find((b) => b.key === k || (k === 'DEL' && b.key === '►'));
   if (e) {
@@ -191,6 +211,7 @@ function pressKey(k, silent = false) {
   }
   if (!silent) click();
   calc.press(k);
+  if (k === '=') printTape(silent);
 }
 const cAsm = { v: -1 };
 const calcVisible = () => Math.abs(C.y - P.cOn.y) < 1.5 && cAsm.v > 0.84;
@@ -228,7 +249,7 @@ let demoStage = -1;
 function demoTo(n) {
   if (n === demoStage) return;
   if (n === demoStage + 1 && n > 0) pressKey(DEMO[n - 1], true);
-  else { calc.reset(); DEMO.slice(0, n).forEach((k) => calc.press(k)); }
+  else { calc.reset(); DEMO.slice(0, n).forEach((k) => calc.press(k)); if (n === DEMO.length) printTape(true); }
   demoStage = n;
 }
 
@@ -298,7 +319,7 @@ function tick() {
   follow(crk, seg(stepsPin.progress, 0.55, 1), dt);
   zoomAmt = 0;
   if (crk.v > 0) {
-    const mt = ease(seg(crk.v, 0.03, 0.2)), zt = ease(seg(crk.v, 0.18, 0.45));
+    const mt = ease(seg(crk.v, 0.03, 0.2)), zt = ease(seg(crk.v, 0.18, 0.4));
     VK.forEach((k) => { W[k] = lp[k] + (P.crack[k] - lp[k]) * mt + (P.crackZoom[k] - P.crack[k]) * zt; });
     zoomAmt = zt;
     W.lid = lp.lid + (P.crack.lid - lp.lid) * mt;
@@ -306,19 +327,21 @@ function tick() {
   }
   const e = ease(Math.min(1, asm.v / 0.85));
   VK.forEach((k) => { V[k] = P.kit[k] + (lp[k] - P.kit[k]) * e; });
-  apply(lapPivot, V, mob, (Math.sin(t * 1.1) * 0.04 - intro.v * 3) * (1 - zoomAmt));
+  const drop = ease(seg(crk.v, 0.8, 1));
+  apply(lapPivot, V, mob, (Math.sin(t * 1.1) * 0.04 - intro.v * 3) * (1 - zoomAmt) - drop * 9);
+  lapPivot.rotation.x += drop * 0.5;
   lapPivot.rotation.y += (mouse.sx * 0.2 + intro.v * 1.2) * (1 - zoomAmt);
   lapPivot.rotation.x += mouse.sy * 0.1 * (1 - zoomAmt);
   laptop.lidPivot.rotation.x = -lp.lid * 1.88 * open;
   lapPivot.updateMatrixWorld(true);
-  // screen break: cracks spread, then the glass shatters towards the viewer
-  const crackAmt = seg(crk.v, 0.45, 0.62), shatter = seg(crk.v, 0.62, 0.92);
+  // screen break: cracks spread over the glass, then the panel bleeds, flickers and dies while loose glass falls out
+  const crackAmt = seg(crk.v, 0.42, 0.56), shatter = seg(crk.v, 0.56, 0.84);
   laptop.breakScreen(crackAmt, shatter);
-  // impact: a white flash and a short shake as the glass gives way
-  const hit = shatter > 0 ? (shatter < 0.04 ? shatter / 0.04 : 1 - seg(shatter, 0.04, 0.3)) : 0;
-  const fo = (0.75 * hit).toFixed(3);
+  // impact: a faint flash and a short shake as the glass gives way
+  const hit = crackAmt > 0 ? (crackAmt < 0.05 ? crackAmt / 0.05 : 1 - seg(crackAmt, 0.05, 0.35)) : 0;
+  const fo = (0.18 * hit).toFixed(3);
   if (fo !== flashOpacity) { flash.style.opacity = fo; flashOpacity = fo; }
-  const amp = 0.06 * hit + (crackAmt > 0 && crackAmt < 0.12 ? 0.03 : 0);
+  const amp = 0.05 * hit;
   shake.set((Math.random() - 0.5) * amp, (Math.random() - 0.5) * amp);
   // the screen powers on (and boots) once the lid is mostly open; skip drawing while off screen
   const on = open > 0.55 && intro.v < 0.6;
@@ -335,7 +358,7 @@ function tick() {
   apply(calcPivot, C, mob, Math.sin(t * 1.3) * 0.04);
   calcPivot.rotation.y += mouse.sx * 0.2;
   calcPivot.updateMatrixWorld(true);
-  if (Math.abs(mob ? C.my : C.y) < 6) calc3d.assemble(cAsm.v, t, mob ? 0.7 : 1);
+  if (Math.abs(mob ? C.my : C.y) < 6) { calc3d.assemble(cAsm.v, t, mob ? 0.7 : 1); calc3d.tape.feed(dt, t); }
   const pw = seg(cAsm.v, ...CASM.power);
   const state = pw <= 0 ? 'off' : pw < 0.55 ? 'test' : 'on';
   if (state !== lcdState) {

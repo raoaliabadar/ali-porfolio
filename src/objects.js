@@ -54,8 +54,9 @@ export function buildCalculator() {
   const fit = (g) => g.translate(0, -MY, -MZ).scale(S, S, S);
   const at = (v) => new THREE.Vector3(v.x * S, (v.y - MY) * S, (v.z - MZ) * S);
 
-  const shell = new THREE.MeshPhysicalMaterial({ color: 0xf1f4f2, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.45 });
-  const trim = new THREE.MeshPhysicalMaterial({ color: 0x33403a, roughness: 0.6, clearcoat: 0.2 });
+  // matte black, to match the space black laptop
+  const shell = new THREE.MeshPhysicalMaterial({ color: 0x141517, roughness: 0.72, clearcoat: 0.12, clearcoatRoughness: 0.5, envMapIntensity: 0.5 });
+  const trim = new THREE.MeshPhysicalMaterial({ color: 0x0e0f11, roughness: 0.65, clearcoat: 0.2 });
   const body = sh(new THREE.Mesh(fit(partGeometry('calculator', 'Text:Main')), shell));
   inner.add(body); // first child: what the phone layout fits on screen
   body.geometry.computeBoundingBox();
@@ -80,7 +81,7 @@ export function buildCalculator() {
   inner.add(lcdMesh);
 
   // keys: caps are the big pieces of the three key materials, symbols the flat small ones
-  const KEY_COL = { 'Text:ButtonType1': 0x2b302e, 'Text:ButtonType2': 0xf6f8f7, 'Text:ButtonType3': 0x1f5c45 };
+  const KEY_COL = { 'Text:ButtonType1': 0x34383d, 'Text:ButtonType2': 0xdfe3e1, 'Text:ButtonType3': 0x1f5c45 };
   const caps = [];
   Object.entries(KEY_COL).forEach(([name, col]) => {
     const mat = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4 });
@@ -138,9 +139,14 @@ export function buildCalculator() {
   // rise order: bottom row first, so the keypad fills upwards towards the display
   buttons.forEach((b) => { b.order = (4 - b.r) * 4 + b.c; b.ph = b.idx * 1.7; });
   let settled = false;
+  // paper tape out of the back edge, like a printing desk calculator
+  const tape = createTape(BW * 0.74);
+  tape.mesh.position.set(0, BH - 0.03, bb.min.z + 0.08);
+  inner.add(tape.mesh);
 
   // a: 0 (symbols floating) → 1 (built, powered, sum typed). spread shrinks the ring on phones.
   function assemble(a, t, spread = 1) {
+    tape.mesh.visible = a >= CASM.power[0];
     inner.updateMatrixWorld(true);
     const pr = easeIO(seg(a, ...CASM.print));
     const cz = (BD / 2 + 0.08) - pr * (BD + 0.16);
@@ -175,7 +181,78 @@ export function buildCalculator() {
     });
   }
 
-  return { group, inner, lcd, buttons, pickables, assemble };
+  return { group, inner, lcd, buttons, pickables, assemble, tape };
+}
+
+// ================= Receipt tape =================
+// A strip of till roll that feeds out as sums are printed. The canvas holds the whole roll,
+// newest entry at the bottom (v = 0 at the slot); feed() runs every frame and pushes paper out.
+function createTape(width) {
+  const PX = 512, PH = 2048, LMAX = width * (PH / PX);
+  const [cv, g] = makeCanvas(PX, PH);
+  const tex = canvasTex(cv);
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);
+  mesh.castShadow = true;
+  const entries = [];
+  const LINE = 58;
+  const paint = () => {
+    g.fillStyle = '#fbfaf5'; g.fillRect(0, 0, PX, PH);
+    // faint paper grain
+    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(120,110,90,${Math.random() * 0.05})`; g.fillRect(Math.random() * PX, Math.random() * PH, 2, 2); }
+    g.font = '700 40px "Courier New", ui-monospace, monospace'; g.fillStyle = '#1d201e'; g.textBaseline = 'middle';
+    let y = PH - 40;
+    const row = (l, r = '') => { g.textAlign = 'left'; g.fillText(l, 34, y); g.textAlign = 'right'; g.fillText(r, PX - 34, y); y -= LINE; };
+    const rule = () => { g.fillText('- '.repeat(16), 34, y + LINE / 2 - 4); };
+    [...entries].reverse().forEach(({ parts, val }) => {
+      row('', val + ' *'); row(...parts.slice(-1).map((p) => [p, '='])[0]);
+      parts.slice(0, -1).reverse().forEach((p) => row(p));
+      rule(); y -= 26;
+    });
+    g.textAlign = 'center'; g.font = '700 36px "Courier New", ui-monospace, monospace';
+    g.fillText('RAO ALI  ·  TAPE', PX / 2, y); y -= LINE;
+    tex.needsUpdate = true;
+    return PH - y; // px of paper used
+  };
+  let target = paint() / PH * LMAX, len = target;
+  // tape centreline: out of the back edge, rising gently away, the free end curling over
+  const N = 70, idx = [];
+  for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const geo = mesh.geometry;
+  const pos = new THREE.BufferAttribute(new Float32Array(N * 6), 3), uv = new THREE.BufferAttribute(new Float32Array(N * 4), 2);
+  geo.setAttribute('position', pos); geo.setAttribute('uv', uv); geo.setIndex(idx);
+  mesh.frustumCulled = false;
+  const build = (t) => {
+    let y = 0, z = 0;
+    const off = target - len, ds = len / (N - 1); // off: paper still inside the calculator
+    for (let i = 0; i < N; i++) {
+      const s = i * ds, fromEnd = len - s;
+      const th = 0.18 + Math.sin(s * 3 + t * 0.6) * 0.04 + (fromEnd < 0.45 ? Math.pow(1 - fromEnd / 0.45, 2) * 2.4 : 0);
+      if (i) { y += Math.sin(th) * ds; z -= Math.cos(th) * ds; }
+      const v = (s + off) / LMAX;
+      pos.setXYZ(i * 2, -width / 2, y, z); pos.setXYZ(i * 2 + 1, width / 2, y, z);
+      uv.setXY(i * 2, 0, v); uv.setXY(i * 2 + 1, 1, v);
+    }
+    pos.needsUpdate = true; uv.needsUpdate = true;
+    geo.computeVertexNormals();
+  };
+  build(0);
+  return {
+    mesh,
+    // one printed sum: the parts of the expression, then the result
+    print(expr, val) {
+      const parts = expr.replace(/s*=$/, '').split(/ (?=[+−×÷] )/);
+      entries.push({ parts, val });
+      if (entries.length > 6) entries.shift();
+      target = Math.min(LMAX * 0.98, paint() / PH * LMAX);
+    },
+    feed(dt, t) {
+      len += Math.min(dt * 0.9, Math.max(0, target - len));
+      if (len > target) len = target;
+      build(t);
+    },
+    printing: () => target - len > 0.002,
+  };
 }
 
 // ================= Coins =================

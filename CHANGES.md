@@ -1,5 +1,13 @@
 # Changes
 
+## 2026-12-02 (2): black laptop, realistic screen break, receipt tape
+- **Laptop:** space black finish; printed MacBook legends on every key; the open chin under the display is closed with black glass; the trackpad (single-sided in the model) is drawn double-sided so it no longer shows the page through it.
+- **Screen break:** no longer pushes in until the screen fills the window. The laptop stays in frame, jagged cracks with hairline branches spread from the impact, the LCD bleeds black ink with stuck coloured columns and flickers out, the loose glass round the impact falls out, then the laptop drops out of view.
+- **Accurate numbers cards:** now drift from top to bottom with a 3D tilt; frosted-glass look with layered shadows.
+- **Calculator:** matte black to match the laptop, and a paper receipt tape feeds out of the back with a printer sound each time "=" is pressed (only the visitor's own sums are printed).
+- **Selected work:** cards are smaller.
+- **Contact:** second email removed; section and footer are shorter.
+
 ## 2026-12-02: real 3D models and a white + green theme
 - **Laptop:** the drawn laptop is replaced by a real MacBook Pro model (pmndrs/examples, MIT). Its keyboard is cut into its 63 keys, so the hero still builds the laptop from floating keys; the dashboard still plays on its screen and the screen still cracks and shatters at the end of "What I do".
 - **Calculator:** replaced by a real calculator model ("Calculator" by J-Toastie, poly.pizza, CC-BY 3.0). Every key and its printed symbol is cut out separately, so the symbols still circle and land on their keys. Keys can be clicked and typed as before; the model's √ and CE keys now work too.

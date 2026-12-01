@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createScreen } from './textures.js';
+import { createScreen, makeCanvas, canvasTex } from './textures.js';
 import { aoBlob, makeCoin } from './objects.js';
 import { partGeometry, islands } from './model.js';
 
@@ -54,20 +54,77 @@ function toLid(g) {
   return g;
 }
 
+// MacBook keyboard, row by row from the back; matched to the model's keys by position
+const KEY_ROWS = [
+  ['~\n`', '!\n1', '@\n2', '#\n3', '$\n4', '%\n5', '^\n6', '&\n7', '*\n8', '(\n9', ')\n0', '_\n–', '+\n=', 'delete'],
+  ['tab', 'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', '{\n[', '}\n]', '|\n\\'],
+  ['caps lock', 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', ':\n;', '"\n\'', 'return'],
+  ['shift', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', '<\n,', '>\n.', '?\n/', 'shift'],
+  ['fn', 'control', 'option', 'command', '', 'command', 'option', '◀', '▲\n▼', '▶'],
+];
+
+// printed legends: one atlas canvas, one small plane on top of every key (a child, so it moves with the key)
+function addLegends(keys) {
+  const rows = [];
+  [...keys].sort((p, q) => p.z - q.z).forEach((k) => {
+    const r = rows.find((row) => Math.abs(row[0].z - k.z) < 0.05);
+    if (r) r.push(k); else rows.push([k]);
+  });
+  const CH = 96, AW = 2048;
+  const cells = [];
+  let x = 0, y = 0;
+  rows.forEach((row, ri) => row.sort((p, q) => p.x - q.x).forEach((k, ci) => {
+    const label = (KEY_ROWS[ri] || [])[ci] || '';
+    const w = Math.round(CH * (k.w / k.d));
+    if (x + w > AW) { x = 0; y += CH; }
+    cells.push({ k, label, x, y, w, right: ci > row.length / 2 });
+    x += w;
+  }));
+  const AH = THREE.MathUtils.ceilPowerOfTwo(y + CH);
+  const [cv, g] = makeCanvas(AW, AH);
+  g.fillStyle = '#d9dcdf'; g.textBaseline = 'middle';
+  cells.forEach(({ label, x: cx, y: cy, w, right }) => {
+    if (!label) return;
+    const lines = label.split('\n');
+    if (label.length === 1 || (lines.length === 2 && lines.every((l) => l.length === 1))) {
+      // letters and symbols: centred, two-symbol keys stacked
+      g.textAlign = 'center';
+      g.font = `500 ${lines.length === 2 ? 24 : 32}px ${'Inter, "Helvetica Neue", Arial, sans-serif'}`;
+      lines.forEach((l, i) => g.fillText(l, cx + w / 2, cy + CH / 2 + (lines.length === 2 ? (i ? 15 : -15) : 1)));
+    } else {
+      // modifier words: small, in the bottom corner on the key's outer side
+      g.textAlign = right ? 'right' : 'left';
+      g.font = `500 15px ${'Inter, "Helvetica Neue", Arial, sans-serif'}`;
+      g.fillText(label, right ? cx + w - 14 : cx + 14, cy + CH - 18);
+    }
+  });
+  const mat = new THREE.MeshBasicMaterial({ map: canvasTex(cv), transparent: true, depthWrite: false, opacity: 0.92 });
+  cells.forEach(({ k, x: cx, y: cy, w }) => {
+    const geo = new THREE.PlaneGeometry(k.w * 0.86, k.d * 0.86);
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (cx + uv.getX(i) * w) / AW, 1 - (cy + (1 - uv.getY(i)) * CH) / AH);
+    const lg = new THREE.Mesh(geo, mat);
+    lg.rotation.x = -Math.PI / 2; lg.position.y = k.top + 0.0006;
+    k.m.add(lg);
+  });
+  return mat;
+}
+
 export function buildLaptop() {
   const W = 3.4;
   const group = new THREE.Group();
-  const alu = new THREE.MeshPhysicalMaterial({ color: 0xd6d8dc, metalness: 1, roughness: 0.32, clearcoat: 0.15, clearcoatRoughness: 0.4 });
+  // space black anodised aluminium
+  const alu = new THREE.MeshPhysicalMaterial({ color: 0x18191c, metalness: 0.5, roughness: 0.44, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 0.55 });
   const aluLid = alu.clone();
-  const keyMat = new THREE.MeshPhysicalMaterial({ color: 0x111214, roughness: 0.5, metalness: 0.1, clearcoat: 0.3, clearcoatRoughness: 0.55 });
-  const wellMat = new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.8 });
+  const keyMat = new THREE.MeshPhysicalMaterial({ color: 0x0b0b0c, roughness: 0.62, metalness: 0.05, clearcoat: 0.15, clearcoatRoughness: 0.7 });
+  const wellMat = new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.9 });
 
   const base = new THREE.Mesh(toBase(partGeometry('macbook', 'Cube002')), alu);
   base.geometry.computeBoundingBox();
   const D = base.geometry.boundingBox.max.z - base.geometry.boundingBox.min.z;
 
   // soft contact shadow under the finished laptop
-  const shadow = aoBlob(W * 1.35, D * 1.45, 0.42);
+  const shadow = aoBlob(W * 1.3, D * 1.4, 0.55);
   shadow.position.y = -0.01;
   group.add(shadow);
 
@@ -91,8 +148,9 @@ export function buildLaptop() {
     p.geo.scale(K, K, K);
     const m = new THREE.Mesh(p.geo, keyMat);
     keysGroup.add(m);
-    return { m, x: p.centre.x * K, y: (p.centre.y - BASE_Y) * K, z: (p.centre.z - BASE_Z) * K };
+    return { m, x: p.centre.x * K, y: (p.centre.y - BASE_Y) * K, z: (p.centre.z - BASE_Z) * K, w: p.size.x * K, d: p.size.z * K, top: p.geo.boundingBox.max.y };
   });
+  addLegends(keys);
 
   // scattered start pose for every key, and the order they settle in (centre outwards, with jitter)
   const rnd = seeded(20261201);
@@ -107,10 +165,13 @@ export function buildLaptop() {
   [...keys].sort((p, q) => p.order - q.order).forEach((k, i, arr) => { k.delay = ASM.keys[0] + (i / (arr.length - 1)) * span; });
 
   // trackpad and touch bar
-  const padMat = new THREE.MeshPhysicalMaterial({ color: 0xc9ccd1, metalness: 0.75, roughness: 0.2, clearcoat: 0.6 });
+  const padMat = new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, color: 0x0f1012, metalness: 0.2, roughness: 0.45, clearcoat: 0.15, clearcoatRoughness: 0.4, envMapIntensity: 0.25 });
   const touchMat = new THREE.MeshPhysicalMaterial({ color: 0x0b0b0d, roughness: 0.15, clearcoat: 1 });
   const pad = new THREE.Group();
-  pad.add(new THREE.Mesh(toBase(partGeometry('macbook', 'Cube002_1')), padMat));
+  // the model's trackpad faces down (it is drawn double-sided); it is flat, so its normals all face up
+  const padGeo = toBase(partGeometry('macbook', 'Cube002_1'));
+  padGeo.attributes.normal.array.fill(0).forEach((_, i, arr) => { if (i % 3 === 1) arr[i] = 1; });
+  pad.add(new THREE.Mesh(padGeo, padMat));
   pad.add(new THREE.Mesh(toBase(partGeometry('macbook', 'touchbar')), touchMat));
   group.add(pad);
 
@@ -137,6 +198,12 @@ export function buildLaptop() {
   const scr = new THREE.Mesh(scrGeo, scrMat);
   lidPivot.add(scr);
   const scrCentre = new THREE.Vector3(0, sb.min.y, (sb.min.z + sb.max.z) / 2);
+  // the model leaves the chin under the display open: a black glass panel behind the whole bezel closes it
+  const bzb = bezel.geometry.boundingBox;
+  const backing = new THREE.Mesh(new THREE.PlaneGeometry(bzb.max.x - bzb.min.x - 0.02, bzb.max.z - bzb.min.z - 0.02), bezelMat);
+  backing.rotation.x = Math.PI / 2;
+  backing.position.set((bzb.min.x + bzb.max.x) / 2, sb.max.y + 0.003, (bzb.min.z + bzb.max.z) / 2);
+  lidPivot.add(backing);
   // glossy reflection layer on the glass
   const glossMat = new THREE.MeshPhysicalMaterial({ transparent: true, opacity: 0.1, roughness: 0.05, metalness: 0, clearcoat: 1, color: 0xffffff });
   const gloss = new THREE.Mesh(scrGeo, glossMat);
@@ -207,7 +274,7 @@ export function buildLaptop() {
     deck.position.y = -0.9 * (1 - fd);
     deck.rotation.x = 0.12 * (1 - fd);
     deck.visible = fd > 0.002; fadeDeck(fd);
-    shadow.visible = deck.visible; shadow.material.opacity = 0.42 * fd;
+    shadow.visible = deck.visible; shadow.material.opacity = 0.55 * fd;
 
     const fp = easeOut(seg(a, ...ASM.pad));
     pad.position.set(0, 0.25 * (1 - fp), 1.1 * (1 - fp));
@@ -232,8 +299,8 @@ export function buildLaptop() {
 
   // meshes that define the finished laptop's footprint (used to fit it on screen)
   const fitMeshes = [base, lid, ...coins];
-  // ---------- screen break: crack lines on the screen, then the glass shatters towards the viewer ----------
-  const shardMat = new THREE.MeshBasicMaterial({ map: screen.tex, toneMapped: false, transparent: true, side: THREE.DoubleSide });
+  // ---------- screen break: cracks spread over the glass, the panel bleeds and dies, loose glass falls out ----------
+  const shardMat = new THREE.MeshPhysicalMaterial({ map: screen.tex, transparent: true, side: THREE.DoubleSide, roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, emissive: 0xffffff, emissiveMap: screen.tex, emissiveIntensity: 0.6 });
   const shardGroup = new THREE.Group();
   shardGroup.rotation.x = Math.PI / 2; shardGroup.position.set(0, scrCentre.y - 0.002, scrCentre.z);
   shardGroup.visible = false;
@@ -245,7 +312,7 @@ export function buildLaptop() {
   const angles = [...corners];
   for (let i = 0; i < 9; i++) angles.push((i / 9) * Math.PI * 2 + (frnd() - 0.5) * 0.45);
   angles.sort((p, q) => p - q);
-  const RINGS = [0, 0.15, 0.36, 0.64, 1];
+  const RINGS = [0, 0.2, 0.42, 0.7, 1];
   // fracture points: rays from the impact to the screen edge, cut by jittered rings
   const pts = angles.map((ang) => {
     const dx = Math.cos(ang), dy = Math.sin(ang);
@@ -272,7 +339,7 @@ export function buildLaptop() {
       const m = new THREE.Mesh(geo, shardMat);
       m.position.set(c.x, c.y, 0);
       const dir = c.clone().sub(impact); if (dir.lengthSq() < 1e-6) dir.set(0, 1); dir.normalize();
-      m.userData = { home: m.position.clone(), dir, r: frnd(), axis: new THREE.Vector3(frnd() - 0.5, frnd() - 0.5, frnd() - 0.5).normalize(), ring: j };
+      m.userData = { home: m.position.clone(), dir, r: frnd(), axis: new THREE.Vector3(frnd() - 0.5, frnd() - 0.5, frnd() - 0.5).normalize(), ring: j, poly };
       shardGroup.add(m); shards.push(m);
     }
   }
@@ -288,26 +355,28 @@ export function buildLaptop() {
         lines.push([...toPx(p0), ...toPx(e)]);
       }
       const next = pts[(k + 1) % pts.length];
-      for (let j = 1; j < RINGS.length - 1; j++) if (c > 0.35 + j * 0.15) lines.push([...toPx(ray[j]), ...toPx(next[j])]);
+      for (let j = 1; j < 3; j++) if (c > 0.3 + j * 0.15) lines.push([...toPx(ray[j]), ...toPx(next[j])]);
     });
     return lines;
   };
   const impactPx = toPx(impact);
   // c: cracks spreading (0..1), s: shatter (0..1)
+  // the pieces round the impact that come loose, and the holes they leave in the panel (canvas px)
+  const loose = shards.filter((m) => m.userData.ring === 0);
+  shards.forEach((m) => { m.visible = m.userData.ring === 0; });
+  const holes = loose.map((m) => m.userData.poly.map(toPx));
+  // c: cracks spread across the glass (0..1); s: the panel dies and the loose glass falls out (0..1)
   function breakScreen(c, s) {
-    screen.setCrack(c > 0 && s < 1 ? { impact: impactPx, lines: crackLines(c) } : null);
-    const shattered = s > 0;
-    scr.visible = !shattered; gloss.visible = !shattered;
-    // the screen fills the whole window by now: once it breaks, nothing of the laptop stays behind the shards
-    [deck, keysGroup, pad, lid, bezel, shadow, ...coins].forEach((o) => { if (shattered) o.visible = false; else if (o === keysGroup || o === lid || o === bezel) o.visible = true; });
-    shardGroup.visible = shattered && s < 1;
+    screen.setCrack(c > 0 ? { impact: impactPx, lines: crackLines(c), dead: s, holes: s > 0.12 ? holes : [] } : null);
+    shardGroup.visible = s > 0.12 && s < 1;
     if (!shardGroup.visible) return;
-    shardMat.opacity = 1 - seg(s, 0.55, 1);
-    shards.forEach((m) => {
+    shardMat.opacity = 1 - seg(s, 0.7, 1);
+    loose.forEach((m) => {
       const { home, dir, r, axis, ring } = m.userData;
-      const k = seg(s, ring * 0.06, 1); // inner pieces go first
-      m.position.set(home.x + dir.x * k * k * (0.6 + r), home.y + dir.y * k * k * (0.6 + r) - k * k * 1.4, k * (1.2 + 2.6 * r));
-      m.quaternion.setFromAxisAngle(axis, k * (3 + 4 * r));
+      const k = seg(s, 0.12 + ring * 0.1 + r * 0.12, 1);
+      // pops a little out of the frame, then drops under gravity, turning over
+      m.position.set(home.x + dir.x * k * 0.18, home.y + dir.y * k * 0.18 - k * k * (2.2 + r), Math.sin(Math.min(1, k * 2) * Math.PI / 2) * (0.08 + 0.12 * r) + k * 0.25);
+      m.quaternion.setFromAxisAngle(axis, k * (2 + 3 * r));
     });
   }
 
