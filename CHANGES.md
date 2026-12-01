@@ -3,6 +3,14 @@
 Live site: https://raoali-accounting.vercel.app
 Repo: https://github.com/raoaliabadar/ali-porfolio
 
+## 2026-12-01: dollar notes, and the whole page breaks
+
+**Hero.** The floating pieces are now dollar notes instead of $ tiles: light green, slightly curved paper with a "$" oval and "100" in the corners on the front and a large "100" on the back (marked "Sample note", not a copy of any real banknote). They tumble in the air, glide to their slots one by one and turn into the laptop's keys, then the laptop builds itself as before.
+
+**"What I do".** The break now reads as the whole page breaking: after the steps, the laptop comes to the centre and the view pushes in until its screen covers the entire window. Cracks spread across the page from one point, then with a white flash and a short shake the glass shatters into pieces that fly towards you. Nothing of the laptop is left behind them, so the page underneath is clean and the Toolkit section comes up next. The laptop no longer drops away.
+
+Checked at 1440×900 and 390×844: no console errors, no horizontal overflow, refresh mid-way restores the same frame, calculator still `22,500` / `40,000`.
+
 ## 2026-12-01: $ tiles build the laptop; the screen breaks in "What I do"
 
 **Hero.** Back to the first idea, with dollars: the page opens with about 77 colourful $ tiles floating and slowly tumbling, each at its own position and angle. As you scroll they glide in one at a time from the centre outwards; just above its slot each tile turns into a laptop key and drops into place. Then the deck, trackpad, hinge and lid arrive, the lid opens, the screen boots and coins drop beside it. The 4 × 3 icon grid is gone (`src/icons.js` removed).

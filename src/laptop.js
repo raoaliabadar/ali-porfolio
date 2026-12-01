@@ -5,7 +5,7 @@ import { createScreen, grilleTexture, keyboardLegendMesh, makeCanvas, canvasTex 
 import { aoBlob, makeCoin } from './objects.js';
 
 // ================= Laptop =================
-// Built in its final layout. assemble(a) builds it up from floating $ tiles: each glides to its
+// Built in its final layout. assemble(a) builds it up from floating dollar notes: each glides to its
 // slot and turns into a key, then deck, trackpad, hinge and lid arrive, the lid opens and coins drop beside it.
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -97,7 +97,7 @@ export function buildLaptop() {
   });
   const KEY_Y = BH + 0.016;
 
-  // every key starts as a floating $ tile at its own scattered position and angle;
+  // every key starts as a floating dollar note at its own scattered position and angle;
   // they settle centre-outwards and turn into keys just above their slots
   const rnd = seeded(20261201);
   keys.forEach((k) => {
@@ -111,21 +111,47 @@ export function buildLaptop() {
   const span = ASM.keys[1] - ASM.keys[0] - ASM.keyDur;
   [...keys].sort((p, q) => p.order - q.order).forEach((k, i, arr) => { k.delay = ASM.keys[0] + (i / (arr.length - 1)) * span; });
 
-  // $ tiles: one rounded tile + a $ on both faces per key, coloured from the site palette
-  const [dc, dg] = makeCanvas(128, 128);
-  dg.clearRect(0, 0, 128, 128); dg.fillStyle = '#ffffff';
-  dg.font = '800 96px Inter, "Helvetica Neue", Arial, sans-serif'; dg.textAlign = 'center'; dg.textBaseline = 'middle';
-  dg.fillText('$', 64, 70);
-  const TOK = 0.24, TOKH = 0.07;
-  const tileMat = new THREE.MeshPhysicalMaterial({ roughness: 0.5, clearcoat: 0.25, clearcoatRoughness: 0.35, envMapIntensity: 0.35 });
-  const tokens = new THREE.InstancedMesh(new RoundedBoxGeometry(TOK, TOKH, TOK, 3, 0.035), tileMat, keys.length);
-  const faceTop = new THREE.PlaneGeometry(TOK * 0.78, TOK * 0.78).rotateX(-Math.PI / 2).translate(0, TOKH / 2 + 0.002, 0);
-  const faceBot = new THREE.PlaneGeometry(TOK * 0.78, TOK * 0.78).rotateX(Math.PI / 2).translate(0, -TOKH / 2 - 0.002, 0);
-  const glyphs = new THREE.InstancedMesh(mergeGeometries([faceTop, faceBot]),
-    new THREE.MeshBasicMaterial({ map: canvasTex(dc), transparent: true, toneMapped: false }), keys.length);
-  const palette = [0x1f5c45, 0xe4572e, 0xb8862a, 0x3f6fd8].map((c) => new THREE.Color(c));
-  keys.forEach((k, i) => tokens.setColorAt(i, palette[i % palette.length]));
-  [tokens, glyphs].forEach((m) => { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; group.add(m); });
+  // dollar notes: one slightly curved banknote per key (printed front and back)
+  const billTex = (front) => {
+    const [c, g] = makeCanvas(512, 220);
+    const bg = g.createLinearGradient(0, 0, 512, 220);
+    bg.addColorStop(0, '#e6eedb'); bg.addColorStop(0.5, '#d6e2c8'); bg.addColorStop(1, '#c8d7ba');
+    g.fillStyle = bg; g.fillRect(0, 0, 512, 220);
+    g.strokeStyle = 'rgba(40,85,55,0.07)'; g.lineWidth = 1;
+    for (let x = -220; x < 512; x += 7) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 220, 220); g.stroke(); }
+    const ink = '#2c5a3a';
+    g.strokeStyle = ink; g.lineWidth = 7; g.strokeRect(10, 10, 492, 200);
+    g.lineWidth = 1.5; g.strokeRect(22, 22, 468, 176);
+    g.fillStyle = ink; g.textBaseline = 'middle'; g.textAlign = 'center';
+    const F = (w, s) => `${w} ${s}px Inter, "Helvetica Neue", Arial, sans-serif`;
+    if (front) {
+      g.font = F(800, 30); [[60, 46], [452, 46], [60, 176], [452, 176]].forEach(([x, y]) => g.fillText('100', x, y));
+      g.fillStyle = '#dbe6cf'; g.beginPath(); g.ellipse(256, 110, 62, 74, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = ink; g.lineWidth = 4; g.stroke();
+      g.lineWidth = 1; g.beginPath(); g.ellipse(256, 110, 54, 66, 0, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = ink; g.font = F(800, 96); g.fillText('$', 256, 116);
+      g.font = F(700, 17); g.fillText('DOLLARS', 130, 110); g.fillText('ONE HUNDRED', 384, 110);
+      g.font = F(600, 12); g.fillText('SAMPLE NOTE', 256, 196);
+    } else {
+      g.font = F(800, 112); g.fillText('100', 256, 116);
+      g.font = F(800, 52); g.fillText('$', 74, 112); g.fillText('$', 438, 112);
+      g.font = F(700, 16); g.fillText('ONE HUNDRED DOLLARS', 256, 40);
+    }
+    return canvasTex(c);
+  };
+  const BILL_W = 0.62, BILL_D = 0.26;
+  const curl = (geo) => { // gentle paper curve
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + 0.028 * Math.cos((p.getX(i) / BILL_W) * Math.PI));
+    geo.computeVertexNormals(); return geo;
+  };
+  const billFront = curl(new THREE.PlaneGeometry(BILL_W, BILL_D, 16, 1).rotateX(-Math.PI / 2).translate(0, 0.001, 0));
+  const billBack = curl(new THREE.PlaneGeometry(BILL_W, BILL_D, 16, 1).rotateX(Math.PI / 2).translate(0, -0.001, 0));
+  const tokens = new THREE.InstancedMesh(mergeGeometries([billFront, billBack], true), [
+    new THREE.MeshStandardMaterial({ map: billTex(true), roughness: 0.85 }),
+    new THREE.MeshStandardMaterial({ map: billTex(false), roughness: 0.85 }),
+  ], keys.length);
+  tokens.instanceMatrix.setUsage(THREE.DynamicDrawUsage); tokens.frustumCulled = false; group.add(tokens);
 
   const inst = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 0.03, 1, 2, 0.08), keyMat, keys.length);
   inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -237,15 +263,15 @@ export function buildLaptop() {
           k.q.identity();
         }
       }
-      k.m = easeOut(seg(p, 0.68, 0.9)); // 0 = $ tile, 1 = key
-      const ts = Math.max(1e-4, k.s * 1.15 * (1 - k.m));
+      k.m = easeOut(seg(p, 0.68, 0.9)); // 0 = dollar note, 1 = key
+      const ts = Math.max(1e-4, k.s * (1 - k.m));
       m4.compose(k.pos, k.q, sc.set(ts, ts, ts));
-      tokens.setMatrixAt(i, m4); glyphs.setMatrixAt(i, m4);
+      tokens.setMatrixAt(i, m4);
       const ks = Math.max(1e-4, k.s * k.m);
       m4.compose(k.pos, k.q, sc.set(k.w * ks, ks, k.d * ks));
       inst.setMatrixAt(i, m4);
     });
-    tokens.instanceMatrix.needsUpdate = true; glyphs.instanceMatrix.needsUpdate = true;
+    tokens.instanceMatrix.needsUpdate = true;
     inst.instanceMatrix.needsUpdate = true;
     quads.forEach((qd) => {
       const k = keys[qd.ki];
@@ -257,12 +283,12 @@ export function buildLaptop() {
     legendPos.needsUpdate = true;
   }
 
-  // a: 0 (floating $ tiles) → 1 (finished). spread shrinks the cloud on phones.
+  // a: 0 (floating dollar notes) → 1 (finished). spread shrinks the cloud on phones.
   // Returns how far the lid is open (0..1).
   function assemble(a, t = 0, spread = 1) {
     const done = a >= ASM.keys[1];
     if (!(done && keysSettled)) placeKeys(a, t, spread);
-    tokens.visible = glyphs.visible = !done;
+    tokens.visible = !done;
     keysSettled = done;
 
     const fd = easeOut(seg(a, ...ASM.deck));
@@ -364,6 +390,8 @@ export function buildLaptop() {
     screen.setCrack(c > 0 && s < 1 ? { impact: impactPx, lines: crackLines(c) } : null);
     const shattered = s > 0;
     scr.visible = !shattered; gloss.visible = !shattered;
+    // the screen fills the whole window by now: once it breaks, nothing of the laptop stays behind the shards
+    [deck, inst, legends, pad, hinge, lid, bezel, cam, mono, shadow, ...coins].forEach((o) => { if (shattered) o.visible = false; else if (o === inst || o === legends || o === lid || o === bezel || o === cam || o === mono) o.visible = true; });
     shardGroup.visible = shattered && s < 1;
     if (!shardGroup.visible) return;
     shardMat.opacity = 1 - seg(s, 0.55, 1);

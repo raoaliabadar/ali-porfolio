@@ -53,10 +53,9 @@ const P = {
   // where the laptop comes in from for the steps section (set in layoutPoses: from above on desktop, from the side on phones)
   enter: { x: 2.2, y: 6.5, z: -2, rx: -0.3, ry: -1.2, rz: 0.2, lid: 0.9, ds: 1, mx: -4.6, my: -2.2, ms: 0.55 },
   steps: { x: 1.95, y: -0.7, z: 0.9, rx: 0.3, ry: -0.42, rz: 0, lid: 1, ds: 1, mx: 0, my: -2.2, ms: 0.55 },
-  // end of the steps pin: laptop faces the viewer, the view pushes into the screen, it breaks and falls away
+  // end of the steps pin: laptop faces the viewer, then the view pushes in until its screen is the whole window
   crack: { x: 0, y: 0, z: 0, rx: 0.16, ry: 0, rz: 0, lid: 0.92, ds: 1, mx: 0, my: 0, ms: 0.5 },
   crackZoom: { x: 0, y: 0, z: 0, rx: 0.16, ry: 0, rz: 0, lid: 0.92, ds: 2, mx: 0, my: 0, ms: 1 },
-  crackOut: { x: 0, y: -9, z: 0, rx: 0.7, ry: 0.15, rz: 0, lid: 0.92, ds: 2, mx: 0, my: -9, ms: 1 },
   cBelow: { x: 2.4, y: -6.5, z: 1, rx: 1.6, ry: -0.8, rz: 0.3, ds: 1, mx: 0, my: -6.5, ms: 0.7 },
   cOn: { x: 2.2, y: -0.15, z: 1.2, rx: 1.15, ry: -0.28, rz: 0.08, ds: 1, mx: 0, my: -1.25, ms: 0.66 },
   cAbove: { x: 2.4, y: 6.5, z: 0, rx: 0.4, ry: 0.6, rz: -0.2, ds: 1, mx: 0, my: 6.5, ms: 0.7 },
@@ -87,7 +86,7 @@ function screenRect(objects) {
   return r;
 }
 // place pose `s` of `pivot` so `meshes` fill `band` (px) without leaving it
-function fitPose(pivot, meshes, s, band, mob, maxScale) {
+function fitPose(pivot, meshes, s, band, mob, maxScale, cover = false) {
   const kx = mob ? 'mx' : 'x', ky = mob ? 'my' : 'y', ks = mob ? 'ms' : 'ds';
   const wpp = (2 * Math.tan((FOV * Math.PI) / 360) * (10 - s.z)) / innerHeight; // world units per px at the pose depth
   const bx = (band.x0 + band.x1) / 2, by = (band.y0 + band.y1) / 2;
@@ -96,7 +95,8 @@ function fitPose(pivot, meshes, s, band, mob, maxScale) {
   // perspective makes size and position interact, so refine scale and centre a few times
   for (let pass = 0; pass < 4; pass++) {
     let r = measure();
-    s[ks] = Math.min(maxScale, s[ks] * Math.min((band.x1 - band.x0) / (r.x1 - r.x0), (band.y1 - band.y0) / (r.y1 - r.y0)) * 0.98);
+    const rx = (band.x1 - band.x0) / (r.x1 - r.x0), ry = (band.y1 - band.y0) / (r.y1 - r.y0);
+    s[ks] = Math.min(maxScale, s[ks] * (cover ? Math.max(rx, ry) * 1.02 : Math.min(rx, ry) * 0.98));
     r = measure();
     s[kx] += (bx - (r.x0 + r.x1) / 2) * wpp;
     s[ky] -= (by - (r.y0 + r.y1) / 2) * wpp;
@@ -109,17 +109,15 @@ function fitLaptop(s, band, mob, maxScale) {
   fitPose(lapPivot, laptop.fitMeshes, s, band, mob, maxScale);
 }
 // the laptop's screen alone fills the band (used to push into the screen)
-function fitScreen(s, band, mob, maxScale) {
+function fitScreen(s, band, mob, maxScale, cover = false) {
   laptop.assemble(1);
   laptop.lidPivot.rotation.x = -s.lid * 1.88;
-  fitPose(lapPivot, [laptop.screenMesh], s, band, mob, maxScale);
+  fitPose(lapPivot, [laptop.screenMesh], s, band, mob, maxScale, cover);
 }
 function layoutCrack(vw, vh, mob) {
   fitLaptop(P.crack, { x0: vw * (mob ? 0.06 : 0.22), x1: vw * (mob ? 0.94 : 0.78), y0: vh * 0.2, y1: vh * 0.8 }, mob, mob ? 0.8 : 1.4);
-  fitScreen(P.crackZoom, { x0: vw * 0.06, x1: vw * 0.94, y0: vh * 0.1, y1: vh * 0.9 }, mob, 8);
-  const ky = mob ? 'my' : 'y', ks = mob ? 'ms' : 'ds', kx = mob ? 'mx' : 'x';
-  P.crackOut[kx] = P.crackZoom[kx]; P.crackOut[ks] = P.crackZoom[ks];
-  P.crackOut[ky] = P.crackZoom[ky] - 5 - 4 * P.crackZoom[ks];
+  // the screen covers the whole window (a little past every edge), so the page itself seems to break
+  fitScreen(P.crackZoom, { x0: -vw * 0.08, x1: vw * 1.08, y0: -vh * 0.08, y1: vh * 1.08 }, mob, 60, true);
 }
 const rel = (el, sec) => { const a = el.getBoundingClientRect(), b = sec.getBoundingClientRect(); return { top: a.top - b.top, bottom: a.bottom - b.top, left: a.left, right: a.right }; };
 function layoutPoses() {
@@ -269,6 +267,9 @@ window.addEventListener('resize', () => {
 // assembly progress follows the pins; smoothed here, and snapped on the first frame so a refresh mid-page is correct
 const asm = { v: -1 }, crk = { v: -1 };
 const W = {};
+let zoomAmt = 0, flashOpacity = '0';
+const shake = new THREE.Vector2();
+const flash = document.querySelector('.flash');
 const V = {};
 const VK = ['x', 'y', 'z', 'rx', 'ry', 'rz', 'ds', 'mx', 'my', 'ms'];
 const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
@@ -284,7 +285,8 @@ function tick() {
   const dt = Math.min(0.1, t - lastT); lastT = t;
   mouse.sx += (mouse.x - mouse.sx) * 0.06; mouse.sy += (mouse.y - mouse.sy) * 0.06;
 
-  camera.position.set(mouse.sx * 0.5, -mouse.sy * 0.35, 10);
+  const calm = 1 - zoomAmt; // no mouse parallax while the laptop screen fills the window
+  camera.position.set(mouse.sx * 0.5 * calm + shake.x, -mouse.sy * 0.35 * calm + shake.y, 10);
   camera.lookAt(0, 0, 0);
 
   // laptop: assemble from scattered keys, then gentle float + mouse tilt + intro rise
@@ -294,23 +296,30 @@ function tick() {
   // end of the steps pin: move to the centre, push into the screen, then drop away once it has shattered
   // (driven from the pin's progress: start/end offsets inside a pinned trigger get shifted by the pin)
   follow(crk, seg(stepsPin.progress, 0.55, 1), dt);
+  zoomAmt = 0;
   if (crk.v > 0) {
-    const mt = ease(seg(crk.v, 0.03, 0.2)), zt = ease(seg(crk.v, 0.18, 0.45)), ot = ease(seg(crk.v, 0.84, 1));
-    VK.forEach((k) => {
-      W[k] = lp[k] + (P.crack[k] - lp[k]) * mt + (P.crackZoom[k] - P.crack[k]) * zt + (P.crackOut[k] - P.crackZoom[k]) * ot;
-    });
+    const mt = ease(seg(crk.v, 0.03, 0.2)), zt = ease(seg(crk.v, 0.18, 0.45));
+    VK.forEach((k) => { W[k] = lp[k] + (P.crack[k] - lp[k]) * mt + (P.crackZoom[k] - P.crack[k]) * zt; });
+    zoomAmt = zt;
     W.lid = lp.lid + (P.crack.lid - lp.lid) * mt;
     lp = W;
   }
   const e = ease(Math.min(1, asm.v / 0.85));
   VK.forEach((k) => { V[k] = P.kit[k] + (lp[k] - P.kit[k]) * e; });
-  apply(lapPivot, V, mob, Math.sin(t * 1.1) * 0.04 - intro.v * 3);
-  lapPivot.rotation.y += mouse.sx * 0.2 + intro.v * 1.2;
-  lapPivot.rotation.x += mouse.sy * 0.1;
+  apply(lapPivot, V, mob, (Math.sin(t * 1.1) * 0.04 - intro.v * 3) * (1 - zoomAmt));
+  lapPivot.rotation.y += (mouse.sx * 0.2 + intro.v * 1.2) * (1 - zoomAmt);
+  lapPivot.rotation.x += mouse.sy * 0.1 * (1 - zoomAmt);
   laptop.lidPivot.rotation.x = -lp.lid * 1.88 * open;
   lapPivot.updateMatrixWorld(true);
   // screen break: cracks spread, then the glass shatters towards the viewer
-  laptop.breakScreen(seg(crk.v, 0.45, 0.6), seg(crk.v, 0.6, 0.86));
+  const crackAmt = seg(crk.v, 0.45, 0.62), shatter = seg(crk.v, 0.62, 0.92);
+  laptop.breakScreen(crackAmt, shatter);
+  // impact: a white flash and a short shake as the glass gives way
+  const hit = shatter > 0 ? (shatter < 0.04 ? shatter / 0.04 : 1 - seg(shatter, 0.04, 0.3)) : 0;
+  const fo = (0.75 * hit).toFixed(3);
+  if (fo !== flashOpacity) { flash.style.opacity = fo; flashOpacity = fo; }
+  const amp = 0.06 * hit + (crackAmt > 0 && crackAmt < 0.12 ? 0.03 : 0);
+  shake.set((Math.random() - 0.5) * amp, (Math.random() - 0.5) * amp);
   // the screen powers on (and boots) once the lid is mostly open; skip drawing while off screen
   const on = open > 0.55 && intro.v < 0.6;
   if (on && !powered) bootAt = heroPin.progress < 1 ? t : t - 9; // the boot screen only plays in the hero
