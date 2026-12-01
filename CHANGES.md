@@ -3,6 +3,26 @@
 Live site: https://raoali-accounting.vercel.app
 Repo: https://github.com/raoaliabadar/ali-porfolio
 
+## 2026-12-01: centred laptop, live dashboard, calculator that builds itself
+
+**Laptop**
+- Centred in the hero, between the nav and the headline, and sized to fit there on every screen. The position is calculated from the layout (`layoutPoses()` in `main.js`), not fixed numbers, so it never sits on the headline or the intro text and recalculates on resize.
+- In "What I do" it now always fits to the right of the list (desktop) or below the text (phone). Before, it was cut off at the right edge.
+- The floating gold coins are replaced by neat coin stacks on the desk beside the laptop, at a realistic size. They drop into place one by one as the lid opens. They no longer fly over "Accurate numbers" or the hero text.
+- New screen: a dashboard with live-looking KPI tiles and sparklines, a revenue vs expenses chart with a moving hover tooltip and pointer, an expense-mix donut, a month-end close checklist that ticks itself off, invoice statuses, a scrolling cash-in-bank line and an "invoice paid" notification. All figures are labelled sample data. The reconciliation view shows fewer, larger rows.
+
+**Calculator** (`#calc` is now pinned for 160%)
+1. The digits and symbols float in a slowly turning ring, in their key colours.
+2. As you scroll, they gather into the keypad layout above where the keys will be.
+3. The body is scanned into being by an orange light line moving from front to back.
+4. The keys rise out of the body and each number settles onto its key, turning white.
+5. The LCD switches on with a segment test (all 8s), then `125000 × 18 % =` is typed key by key as you scroll, ending on `22,500`.
+After that it works as before (click or type). Scrolling back takes it apart again.
+
+Phones: on screens under 860px the step description keeps a fixed 4-line height, so the laptop below it stays put.
+
+Checked at 1440×900, 1280×720, 1920×1080, 768×1024, 390×844 and 375×667: no overlaps, no console errors, no horizontal overflow. A refresh in the middle of either animation restores the same frame. Typing `480000 ÷ 12` after assembly gives `40,000`.
+
 ## 2026-12-01: laptop assembles from its keys
 
 The hero laptop no longer just rises in. It now builds itself as you scroll:

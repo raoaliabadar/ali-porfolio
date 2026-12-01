@@ -124,6 +124,9 @@ export function initUI({ onReady, pressKey, setMode }) {
     });
   });
 
+  // ---------- CALC: held in place while the calculator builds itself (main.js reads the progress) ----------
+  const calcPin = ScrollTrigger.create({ trigger: '#calc', start: 'top top', end: '+=160%', pin: true });
+
   // ---------- counters ----------
   document.querySelectorAll('[data-count]').forEach((el) => {
     const end = parseFloat(el.dataset.count), o2 = { v: 0 };
@@ -204,5 +207,5 @@ export function initUI({ onReady, pressKey, setMode }) {
     el.addEventListener('pointerleave', () => cur2.classList.remove('big'));
   });
 
-  return { heroPin };
+  return { heroPin, calcPin };
 }

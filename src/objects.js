@@ -31,6 +31,14 @@ export const CALC_LAYOUT = [
   ['1', '2', '3', '+'],
   ['0', '00', '.', '='],
 ];
+// calculator assembly timeline (fractions of a): numbers circle, body is scanned into being,
+// buttons rise out of it and each number lands on its button, then the LCD powers on and a sum is typed
+export const CASM = { ring: [0, 0.3], gather: [0.16, 0.5], print: [0.26, 0.58], rise: [0.52, 0.76], power: [0.77, 0.84], type: [0.85, 0.99] };
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const seg = (a, s, e) => clamp01((a - s) / (e - s));
+const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+
 export function buildCalculator() {
   const group = new THREE.Group();
   const inner = new THREE.Group();
@@ -38,13 +46,13 @@ export function buildCalculator() {
   inner.position.y = 0.06;
   group.add(inner);
   const BW = 1.6, BD = 2.35, BH = 0.16;
-  const plastic = new THREE.MeshPhysicalMaterial({ color: 0x2a2c30, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.5 });
+  const plastic = new THREE.MeshPhysicalMaterial({ color: 0x2a2c30, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.5, side: THREE.DoubleSide });
   const body = sh(new THREE.Mesh(new RoundedBoxGeometry(BW, BH, BD, 6, 0.07), plastic));
   body.position.y = BH / 2;
   inner.add(body);
   // brushed aluminium top plate
-  const plate = new THREE.Mesh(new RoundedBoxGeometry(BW - 0.1, 0.012, 0.92, 3, 0.005),
-    new THREE.MeshStandardMaterial({ map: brushedTexture('#bfc2c7'), metalness: 0.95, roughness: 0.38 }));
+  const plateMat = new THREE.MeshStandardMaterial({ map: brushedTexture('#bfc2c7'), metalness: 0.95, roughness: 0.38 });
+  const plate = new THREE.Mesh(new RoundedBoxGeometry(BW - 0.1, 0.012, 0.92, 3, 0.005), plateMat);
   plate.position.set(0, BH + 0.004, -BD / 2 + 0.52);
   inner.add(plate);
   // LCD bezel + LCD
@@ -93,18 +101,70 @@ export function buildCalculator() {
       const btn = sh(new THREE.Mesh(gk, mat), true, true);
       const bg = new THREE.Group();
       bg.add(btn);
-      const lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2),
-        new THREE.MeshBasicMaterial({ map: labelTexture(key, { color: txt, size: key.length > 1 ? 44 : 58 }), transparent: true }));
+      const lblMat = new THREE.MeshBasicMaterial({ map: labelTexture(key, { color: '#ffffff', size: key.length > 1 ? 44 : 58 }), transparent: true, side: THREE.DoubleSide, color: txt });
+      const lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), lblMat);
       lbl.rotation.x = -Math.PI / 2; lbl.position.y = 0.039;
       bg.add(lbl);
       bg.position.set(x0 + c * gx, BH + 0.03, z0 + r * gz);
       inner.add(bg);
-      const entry = { key, group: bg, mat, baseY: bg.position.y };
+      const entry = { key, group: bg, mat, baseY: bg.position.y, btn, lbl, lblMat, txt: new THREE.Color(txt), glyph: new THREE.Color(col).multiplyScalar(0.85), hx: bg.position.x, hz: bg.position.z, idx: buttons.length };
       btn.userData.entry = entry; lbl.userData.entry = entry;
       buttons.push(entry); pickables.push(btn, lbl);
     });
   });
-  return { group, inner, lcd, buttons, pickables };
+  // ---------- assembly ----------
+  const clip = new THREE.Plane(), clipLocal = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+  inner.children.forEach((o) => {
+    if (o.isMesh && o.material && !buttons.some((b) => b.group === o)) o.material.clippingPlanes = [clip];
+  });
+  // glowing slice that sweeps across while the body is scanned in
+  const scan = new THREE.Mesh(new THREE.BoxGeometry(BW + 0.08, BH + 0.06, 0.012),
+    new THREE.MeshBasicMaterial({ color: 0xe4572e, transparent: true, opacity: 0.85, toneMapped: false }));
+  scan.position.y = BH / 2;
+  inner.add(scan);
+  const keyCz = z0 + 2 * gz, hoverY = BH + 0.55, ring = new THREE.Vector3(), hov = new THREE.Vector3(), land = new THREE.Vector3(), p3 = new THREE.Vector3();
+  const riseSpan = CASM.rise[1] - CASM.rise[0] - 0.08;
+  // rise order: bottom row first, so the keypad fills upwards towards the display
+  buttons.forEach((b) => { b.order = (4 - Math.round((b.hz - z0) / gz)) * 4 + Math.round((b.hx - x0) / gx); b.ph = b.idx * 1.7; });
+  let settled = false;
+
+  // a: 0 (numbers floating) → 1 (built, powered, sum typed). spread shrinks the ring on phones.
+  function assemble(a, t, spread = 1) {
+    inner.updateMatrixWorld(true);
+    const pr = easeIO(seg(a, ...CASM.print));
+    const cz = (BD / 2 + 0.08) - pr * (BD + 0.16);
+    clip.copy(clipLocal).set(clipLocal.normal, -cz).applyMatrix4(inner.matrixWorld);
+    scan.visible = pr > 0.001 && pr < 0.999;
+    scan.position.z = cz;
+    const done = a >= CASM.rise[1];
+    if (done && settled) return;
+    settled = done;
+    const R = (1.55 - 0.3 * easeOut(seg(a, ...CASM.ring))) * spread;
+    buttons.forEach((b) => {
+      const n = buttons.length;
+      const pg = easeIO(seg(a, CASM.gather[0] + (b.idx / n) * 0.14, CASM.gather[0] + (b.idx / n) * 0.14 + 0.2));
+      const r0 = CASM.rise[0] + (b.order / (n - 1)) * riseSpan;
+      const prr = seg(a, r0, r0 + 0.08), pre = easeOut(prr);
+      // cap rises out of the body
+      b.btn.visible = prr > 0;
+      b.group.position.y = b.baseY - 0.095 * (1 - pre);
+      // glyph: ring → hover over its slot → down onto the rising cap (positions relative to the cap group)
+      const th = (b.idx / n) * Math.PI * 2 + t * 0.3 + a * 5;
+      ring.set(Math.cos(th) * R, hoverY + 0.2 + Math.sin(th * 2 + t * 0.8) * 0.12, keyCz + Math.sin(th) * R * 0.85);
+      hov.set(b.hx, hoverY, b.hz);
+      land.set(b.hx, b.group.position.y + 0.039, b.hz);
+      p3.lerpVectors(ring, hov, pg);
+      p3.y += Math.sin(pg * Math.PI) * 0.25;
+      if (prr > 0) p3.lerpVectors(hov, land, easeIO(prr));
+      b.lbl.position.set(p3.x - b.hx, p3.y - b.group.position.y, p3.z - b.hz);
+      const wob = (1 - pg) * (1 - prr);
+      b.lbl.rotation.set(-Math.PI / 2 + Math.sin(t * 0.9 + b.ph) * 0.4 * wob, 0, (th + Math.sin(t + b.ph)) * wob);
+      b.lbl.scale.setScalar(prr > 0 ? 1.3 - 0.3 * pre : 1.9 - 0.6 * pg);
+      b.lblMat.color.copy(b.glyph).lerp(b.txt, pre);
+    });
+  }
+
+  return { group, inner, lcd, buttons, pickables, assemble };
 }
 
 // ================= Coins =================

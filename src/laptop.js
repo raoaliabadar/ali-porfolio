@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createScreen, grilleTexture, keyboardLegendMesh } from './textures.js';
-import { aoBlob } from './objects.js';
+import { aoBlob, makeCoin } from './objects.js';
 
 // ================= Laptop =================
 // Built in its final layout. assemble(a) then places every part between a scattered
@@ -24,7 +24,7 @@ const seeded = (seed) => () => {
 // assembly timeline, as fractions of a
 export const ASM = {
   keys: [0, 0.56], keyDur: 0.17,
-  deck: [0.38, 0.62], pad: [0.5, 0.68], hinge: [0.56, 0.7], lid: [0.6, 0.8], open: [0.8, 1],
+  deck: [0.38, 0.62], pad: [0.5, 0.68], hinge: [0.56, 0.7], lid: [0.6, 0.8], open: [0.8, 1], coins: [0.78, 0.98],
 };
 
 // fades materials in/out; a material is only transparent while it is fading
@@ -166,6 +166,25 @@ export function buildLaptop() {
   mono.rotation.x = -Math.PI / 2; mono.position.set(0, LT + 0.001, D / 2);
   lidPivot.add(mono);
 
+  // ---------- coin stacks on the desk beside the laptop (real-world size: ~2.5 cm coins) ----------
+  const coinScale = 0.85, coinH = 0.05 * coinScale * 0.96;
+  const stacks = [[2.2, 0.55, 7], [2.62, 0.02, 4], [2.24, -0.42, 2], [-2.22, 0.6, 5], [-2.58, 0.12, 2]];
+  const coinRnd = seeded(77);
+  const coins = [];
+  stacks.forEach(([sx, sz, n]) => {
+    for (let i = 0; i < n; i++) {
+      const c = makeCoin();
+      c.scale.setScalar(coinScale);
+      c.userData.home = new THREE.Vector3(sx + (coinRnd() - 0.5) * 0.03, i * coinH, sz + (coinRnd() - 0.5) * 0.03);
+      c.userData.ry = coinRnd() * 6.283;
+      c.userData.level = i;
+      group.add(c); coins.push(c);
+    }
+  });
+  // drop order: bottom layer of every stack first, then the next layer up
+  [...coins].sort((p, q) => p.userData.level - q.userData.level || p.userData.home.x - q.userData.home.x)
+    .forEach((c, i, arr) => { c.userData.delay = ASM.coins[0] + (i / (arr.length - 1)) * (ASM.coins[1] - ASM.coins[0] - 0.05); });
+
   // ---------- assembly ----------
   const fadeDeck = fader([alu, wellMat, grilleMat]);
   const fadePad = fader([padMat]);
@@ -240,8 +259,19 @@ export function buildLaptop() {
     lidMount.rotation.x = -0.75 * (1 - fl);
     lidMount.visible = fl > 0.002; fadeLid(Math.min(1, fl * 1.6));
 
+    coins.forEach((c) => {
+      const u = c.userData, p = seg(a, u.delay, u.delay + 0.05);
+      c.visible = p > 0;
+      if (!c.visible) return;
+      c.position.copy(u.home); c.position.y += 1.1 * (1 - p * p); // falls, speeding up
+      c.rotation.set((1 - p) * 0.7, u.ry, (1 - p) * 0.4);
+      c.scale.setScalar(coinScale * (0.75 + 0.25 * p));
+    });
+
     return easeIO(seg(a, ...ASM.open));
   }
 
-  return { group, lidPivot, screen, assemble };
+  // meshes that define the finished laptop's footprint (used to fit it on screen)
+  const fitMeshes = [base, lid, ...coins];
+  return { group, lidPivot, screen, assemble, fitMeshes };
 }
