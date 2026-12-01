@@ -395,8 +395,10 @@ export function softSprite() {
 }
 
 // keyboard legends: one atlas texture + one merged mesh of quads, each quad sits on its key
-export function keyboardLegendMesh(keys, y) {
+// keyY: centre height of the key caps; per-key quad offsets are stored so keys can move independently
+export function keyboardLegendMesh(keys, y, keyY = y) {
   const labeled = keys.filter((k) => k.label);
+  const quads = [];
   const cols = 10, cell = 96, rows = Math.ceil(labeled.length / cols);
   const [c, g] = makeCanvas(cols * cell, rows * cell);
   g.clearRect(0, 0, c.width, c.height);
@@ -414,6 +416,8 @@ export function keyboardLegendMesh(keys, y) {
     const x0 = qx - s / 2, x1 = qx + s / 2, z0 = k.z - s / 2, z1 = k.z + s / 2;
     const b = pos.length / 3;
     pos.push(x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1);
+    const dy = y - keyY;
+    quads.push({ ki: keys.indexOf(k), b, off: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([px, pz]) => new THREE.Vector3(px - k.x, dy, pz - k.z)) });
     const u0 = cx / c.width, u1 = (cx + cell) / c.width, v0 = 1 - cy / c.height, v1 = 1 - (cy + cell) / c.height;
     uv.push(u0, v0, u1, v0, u1, v1, u0, v1);
     idx.push(b, b + 2, b + 1, b, b + 3, b + 2);
@@ -423,5 +427,6 @@ export function keyboardLegendMesh(keys, y) {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(idx);
   geo.computeVertexNormals();
+  geo.userData.quads = quads;
   return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true, depthWrite: false }));
 }

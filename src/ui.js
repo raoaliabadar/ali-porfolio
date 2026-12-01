@@ -46,6 +46,9 @@ export function initUI({ onReady, pressKey, setMode }) {
     gsap.from(el, { y: 40, opacity: 0, duration: 1, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' } });
   });
 
+  // ---------- 0) HERO: held in place while the laptop assembles from its keys (main.js reads the progress) ----------
+  const heroPin = ScrollTrigger.create({ trigger: '#hero', start: 'top top', end: '+=170%', pin: true });
+
   // ---------- 1) UNIFY: pinned statement, letters light up, cards float past ----------
   const h = document.getElementById('unifyText');
   const wrapChars = (node) => {
@@ -200,4 +203,6 @@ export function initUI({ onReady, pressKey, setMode }) {
     el.addEventListener('pointerenter', () => cur2.classList.add('big'));
     el.addEventListener('pointerleave', () => cur2.classList.remove('big'));
   });
+
+  return { heroPin };
 }

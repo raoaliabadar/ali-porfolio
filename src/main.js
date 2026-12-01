@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { buildLaptop, buildCalculator, makeCoin } from './objects.js';
+import { buildCalculator, makeCoin } from './objects.js';
+import { buildLaptop } from './laptop.js';
 import { Calculator } from './calc.js';
 import { initUI } from './ui.js';
 
@@ -60,6 +61,8 @@ for (let i = 0; i < 16; i++) {
 
 // ---------------- poses (desktop / mobile) ----------------
 const P = {
+  // start of the assembly: closer and more top-down, so the keyboard forming is easy to read
+  kit: { x: 1.8, y: -0.35, z: 0.9, rx: 0.95, ry: -0.3, rz: 0.04, mx: 0, my: 0.95, ms: 0.62 },
   hero: { x: 2.15, y: -0.1, z: 0, rx: 0.36, ry: -0.62, rz: 0, lid: 0.92, mx: 0, my: 0.75, ms: 0.6 },
   up: { x: 2.6, y: 6.5, z: -2, rx: -0.3, ry: -1.2, rz: 0.2, lid: 0.9, mx: 0, my: 7, ms: 0.62 },
   steps: { x: 1.95, y: -0.7, z: 0.9, rx: 0.3, ry: -0.42, rz: 0, lid: 1, mx: 0, my: -2.2, ms: 0.55 },
@@ -139,7 +142,7 @@ window.addEventListener('keydown', (e) => {
 
 // ---------------- UI (creates pins first), then 3D scroll poses ----------------
 const intro = { v: 1 };
-initUI({
+const { heroPin } = initUI({
   onReady: () => gsap.to(intro, { v: 0, duration: 2.2, ease: 'power3.out' }),
   pressKey, setMode,
 });
@@ -162,7 +165,12 @@ function apply(obj, s, mob, extraY = 0) {
   obj.rotation.set(s.rx, s.ry, s.rz);
   obj.scale.setScalar(mob ? s.ms : 1);
 }
-let lastScreen = 0, bootAt = 0.6;
+// assembly progress follows the hero pin; smoothed here, and snapped on the first frame so a refresh mid-page is correct
+const asm = { v: -1 };
+const V = {};
+const VK = ['x', 'y', 'z', 'rx', 'ry', 'rz', 'mx', 'my', 'ms'];
+const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+let lastScreen = 0, bootAt = 0, lastT = 0, powered = false;
 function tick() {
   const t = clock.getElapsedTime();
   const mob = isMobile();
@@ -171,13 +179,24 @@ function tick() {
   camera.position.set(mouse.sx * 0.5, -mouse.sy * 0.35, 10);
   camera.lookAt(0, 0, 0);
 
-  // laptop (gentle float + mouse tilt + intro rise)
-  apply(lapPivot, L, mob, Math.sin(t * 1.1) * 0.06 - intro.v * 3);
+  // laptop: assemble from scattered keys, then gentle float + mouse tilt + intro rise
+  const dt = Math.min(0.1, t - lastT); lastT = t;
+  const target = heroPin.progress;
+  asm.v = asm.v < 0 ? target : asm.v + (target - asm.v) * Math.min(1, dt * 5);
+  if (Math.abs(target - asm.v) < 1e-4) asm.v = target;
+  const open = laptop.assemble(asm.v, t, (mob ? 0.62 : 1) * (1 + intro.v * 0.8));
+  const e = ease(Math.min(1, asm.v / 0.85));
+  VK.forEach((k) => { V[k] = P.kit[k] + (L[k] - P.kit[k]) * e; });
+  apply(lapPivot, V, mob, Math.sin(t * 1.1) * 0.06 - intro.v * 3);
   lapPivot.rotation.y += mouse.sx * 0.25 + intro.v * 1.2;
   lapPivot.rotation.x += mouse.sy * 0.12;
-  laptop.lidPivot.rotation.x = -L.lid * 1.88 * (1 - intro.v * 0.9);
-  if (t - lastScreen > 1 / 30) {
-    laptop.screen.draw(t, intro.v < 0.6, t - bootAt, screenMode, t - modeStart);
+  laptop.lidPivot.rotation.x = -L.lid * 1.88 * open;
+  // the screen powers on (and boots) once the lid is mostly open
+  const on = open > 0.55 && intro.v < 0.6;
+  if (on && !powered) bootAt = t;
+  powered = on;
+  if (open > 0.02 && t - lastScreen > 1 / 30) {
+    laptop.screen.draw(t, on, t - bootAt, screenMode, t - modeStart);
     lastScreen = t;
   }
 
@@ -185,14 +204,17 @@ function tick() {
   apply(calcPivot, C, mob, Math.sin(t * 1.3) * 0.04);
   calcPivot.rotation.y += mouse.sx * 0.2;
 
-  // coins
+  // coins gather around the laptop as it finishes assembling
+  const ca = Math.min(1, Math.max(0, (asm.v - 0.62) / 0.38));
+  const cIn = 1 - Math.pow(1 - ca, 3);
   coins.forEach((c) => {
     const u = c.userData;
-    const sp = K.spread + intro.v * 1.5;
+    const sp = K.spread + intro.v * 1.5 + (1 - cIn) * 1.6;
     const cx = mob ? 0 : 2.3, cy = mob ? 1.4 : 0.9;
     c.position.set(cx + u.base.x * sp + mouse.sx * u.base.z * -0.3, cy + u.base.y * sp + Math.sin(t * 0.8 + u.phase) * 0.15, u.base.z);
     c.rotation.set(u.rot.x + t * u.spin, u.rot.y + t * u.spin * 0.7, u.rot.z);
-    c.visible = K.alpha > 0.02 && (!mob || u.base.y > -0.2);
+    c.visible = cIn > 0.01 && K.alpha > 0.02 && (!mob || u.base.y > -0.2);
+    c.scale.setScalar(u.s * 1.25 * cIn);
   });
   coinGroup.scale.setScalar(mob ? 0.6 : 1);
 
@@ -200,4 +222,4 @@ function tick() {
   requestAnimationFrame(tick);
 }
 tick();
-window.__portfolio = { L, C, K };
+window.__portfolio = { L, C, K, asm };

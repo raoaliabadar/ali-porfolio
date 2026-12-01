@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {
   labelTexture, createScreen, createLCD, chartCardTexture, grilleTexture, brushedTexture,
-  keyboardLegendMesh, makeCanvas, canvasTex,
+  makeCanvas, canvasTex,
 } from './textures.js';
 
 const sh = (m, cast = true, recv = true) => { m.castShadow = cast; m.receiveShadow = recv; return m; };
@@ -21,112 +21,6 @@ export function aoBlob(w, d, opacity = 0.35) {
   m.rotation.x = -Math.PI / 2; m.position.y = 0.002;
   m.renderOrder = -1;
   return m;
-}
-
-// ================= Laptop =================
-export function buildLaptop() {
-  const W = 3.4, D = 2.36, BH = 0.1, LT = 0.05;
-  const group = new THREE.Group();
-  const alu = new THREE.MeshPhysicalMaterial({ color: 0xd3d5d9, metalness: 1, roughness: 0.34, clearcoat: 0.15, clearcoatRoughness: 0.4 });
-  const keyMat = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.62, metalness: 0.1 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.7 });
-
-  const base = sh(new THREE.Mesh(new RoundedBoxGeometry(W, BH, D, 6, 0.045), alu));
-  base.position.y = BH / 2;
-  group.add(base);
-
-  // keyboard well (slightly darker recess)
-  const kbW = 3.02, kbD = 1.16, kz0 = -0.95; // back edge of keyboard (z)
-  const well = new THREE.Mesh(new RoundedBoxGeometry(kbW + 0.06, 0.004, kbD + 0.06, 2, 0.002),
-    new THREE.MeshStandardMaterial({ color: 0x8e9196, metalness: 0.9, roughness: 0.5 }));
-  well.position.set(0, BH + 0.001, kz0 + kbD / 2);
-  group.add(well);
-
-  // realistic key layout (units)
-  const rows = [
-    { h: 0.55, keys: [['esc', 1.5], ...Array.from({ length: 12 }, (_, i) => ['F' + (i + 1), 1]), ['', 1]] },
-    { h: 1, keys: [['`', 1], ...'1234567890-='.split('').map((k) => [k, 1]), ['delete', 1.5]] },
-    { h: 1, keys: [['tab', 1.5], ...'QWERTYUIOP[]\\'.split('').map((k) => [k, 1])] },
-    { h: 1, keys: [['caps', 1.8], ...'ASDFGHJKL;\''.split('').map((k) => [k, 1]), ['return', 1.7]] },
-    { h: 1, keys: [['shift', 2.3], ...'ZXCVBNM,./'.split('').map((k) => [k, 1]), ['shift', 2.2]] },
-    { h: 1, keys: [['fn', 1], ['ctrl', 1], ['opt', 1], ['cmd', 1.25], ['', 5], ['cmd', 1.25], ['opt', 1], ['◀', 1], ['▲▼', 1], ['▶', 1]] },
-  ];
-  const u = kbW / 14.5, gap = 0.024, rowPitch = 0.2;
-  const keys = [];
-  let z = kz0;
-  rows.forEach((r) => {
-    const rd = r.h * rowPitch;
-    let x = -kbW / 2;
-    r.keys.forEach(([label, wu]) => {
-      const w = wu * u;
-      keys.push({ label, x: x + w / 2, z: z + rd / 2, w: w - gap, d: rd - gap });
-      x += w;
-    });
-    z += rd;
-  });
-  const keyGeo = new RoundedBoxGeometry(1, 0.03, 1, 2, 0.08);
-  const inst = new THREE.InstancedMesh(keyGeo, keyMat, keys.length);
-  const m4 = new THREE.Matrix4();
-  keys.forEach((k, i) => {
-    m4.compose(new THREE.Vector3(k.x, BH + 0.016, k.z), new THREE.Quaternion(), new THREE.Vector3(k.w, 1, k.d));
-    inst.setMatrixAt(i, m4);
-  });
-  group.add(inst);
-  const legends = keyboardLegendMesh(keys, BH + 0.0325);
-  group.add(legends);
-
-  // speaker grilles
-  const gr = grilleTexture();
-  [-1, 1].forEach((s) => {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(0.12, kbD), new THREE.MeshBasicMaterial({ map: gr, transparent: true, depthWrite: false }));
-    p.rotation.x = -Math.PI / 2; p.position.set(s * (kbW / 2 + 0.11), BH + 0.001, kz0 + kbD / 2);
-    group.add(p);
-  });
-
-  // trackpad (glass-like aluminium)
-  const pad = new THREE.Mesh(new RoundedBoxGeometry(1.45, 0.004, 0.84, 2, 0.002),
-    new THREE.MeshPhysicalMaterial({ color: 0xcdd0d4, metalness: 0.8, roughness: 0.18, clearcoat: 0.6 }));
-  pad.position.set(0, BH + 0.0015, 0.62);
-  group.add(pad);
-
-  // hinge
-  const hinge = sh(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, W * 0.78, 24), darkMat));
-  hinge.rotation.z = Math.PI / 2; hinge.position.set(0, BH, -D / 2 + 0.01);
-  group.add(hinge);
-
-  // lid
-  const lidPivot = new THREE.Group();
-  lidPivot.position.set(0, BH + 0.005, -D / 2 + 0.01);
-  group.add(lidPivot);
-  const lid = sh(new THREE.Mesh(new RoundedBoxGeometry(W, LT, D, 6, 0.024), alu));
-  lid.position.set(0, LT / 2, D / 2);
-  lidPivot.add(lid);
-  // black glass bezel
-  const bezel = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.05, D - 0.05),
-    new THREE.MeshPhysicalMaterial({ color: 0x050506, roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05 }));
-  bezel.rotation.x = Math.PI / 2; bezel.position.set(0, -0.0015, D / 2);
-  lidPivot.add(bezel);
-  const screen = createScreen();
-  const sw = W - 0.22, shh = sw * (832 / 1280);
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(sw, shh), new THREE.MeshBasicMaterial({ map: screen.tex, toneMapped: false }));
-  scr.rotation.x = Math.PI / 2; scr.position.set(0, -0.003, D / 2 + 0.04);
-  lidPivot.add(scr);
-  // glossy reflection layer on screen
-  const gloss = new THREE.Mesh(new THREE.PlaneGeometry(sw, shh),
-    new THREE.MeshPhysicalMaterial({ transparent: true, opacity: 0.12, roughness: 0.05, metalness: 0, clearcoat: 1, color: 0xffffff }));
-  gloss.rotation.x = Math.PI / 2; gloss.position.set(0, -0.0035, D / 2 + 0.04);
-  lidPivot.add(gloss);
-  // camera dot
-  const cam = new THREE.Mesh(new THREE.CircleGeometry(0.018, 16), new THREE.MeshBasicMaterial({ color: 0x1c2a33 }));
-  cam.rotation.x = Math.PI / 2; cam.position.set(0, -0.003, D - 0.06);
-  lidPivot.add(cam);
-  // subtle debossed monogram on lid back
-  const mono = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.17, 64),
-    new THREE.MeshPhysicalMaterial({ color: 0xeceef0, metalness: 1, roughness: 0.08 }));
-  mono.rotation.x = -Math.PI / 2; mono.position.set(0, LT + 0.001, D / 2);
-  lidPivot.add(mono);
-
-  return { group, lidPivot, screen };
 }
 
 // ================= Calculator =================

@@ -3,6 +3,25 @@
 Live site: https://raoali-accounting.vercel.app
 Repo: https://github.com/raoaliabadar/ali-porfolio
 
+## 2026-12-01: laptop assembles from its keys
+
+The hero laptop no longer just rises in. It now builds itself as you scroll:
+
+1. The page opens with about 77 individual keys floating and slowly tumbling to the right of the name, each at its own position, angle and depth (seeded, so it looks the same on every load).
+2. Scrolling pulls the keys in one at a time, from the centre outwards: each one arcs in, turns face-up, hovers over its slot and drops into place.
+3. The aluminium deck rises up under the keyboard, the trackpad slides in, the hinge slots in from the side, and the lid lands closed on top.
+4. The lid opens, the screen boots, and the soft contact shadow and the coins gather around it. The final frame matches the previous hero exactly.
+
+The hero is pinned for 170% of the viewport while this plays, then the page carries on as before. Every step is scroll-scrubbed (nothing autoplays), and scrolling back up takes it apart again.
+
+Code: new `src/laptop.js` (laptop model and `assemble()`), hero pin in `ui.js`, render-loop wiring in `main.js`. The legend mesh in `textures.js` now stores per-key offsets.
+
+Checked at 1440×900 and 390×844 (phone also with reduced motion on):
+- No console errors and no horizontal overflow.
+- Every nav section lands at the top; the calculator still gives `22,500.`
+- Refreshing halfway through the assembly restores the same frame.
+- Bundle 743 KB (was 734 KB).
+
 ## 2026-11-30: new animations
 
 The owner asked for some animations to be chosen and added without further input. Three light ones were added, each in the site's existing motion style (`power3.out` ease, scrub for scroll-linked motion, no bounce).
