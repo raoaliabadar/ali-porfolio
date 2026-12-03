@@ -39,8 +39,11 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
 .mask>span{display:block}
 
 /* ---------- nav ---------- */
-.nav{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:22px 5vw;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
-.nav.hide{transform:translateY(-110%)}
+.nav{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:22px 5vw;transition:padding .45s cubic-bezier(.2,.8,.2,1),background-color .45s,box-shadow .45s,backdrop-filter .45s}
+/* once the page scrolls the nav stays put on a frosted bar, so text never runs under it */
+.nav.scrolled{padding-top:12px;padding-bottom:12px;background:rgba(255,255,255,.78);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);box-shadow:0 1px 0 rgba(16,25,21,.07),0 10px 30px -18px rgba(16,40,30,.35)}
+.nav.scrolled .pill{background:rgba(255,255,255,.55);box-shadow:0 0 0 1px rgba(16,25,21,.06)}
+.nav.scrolled.on-dark{background:rgba(23,73,55,.82);box-shadow:0 1px 0 rgba(255,255,255,.08)}
 .logo{font:700 20px var(--display);letter-spacing:-.03em;color:var(--ink);text-decoration:none}
 .logo span{color:var(--orange)}
 .nav.on-dark .logo{color:#ffffff}.nav.on-dark .logo span{color:var(--mint)}

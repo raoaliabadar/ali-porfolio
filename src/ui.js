@@ -31,9 +31,11 @@ export function initUI({ onReady, pressKey, setMode }) {
     },
   });
 
-  // ---------- nav hides on scroll down, returns on scroll up ----------
+  // ---------- nav stays fixed; it gets a frosted bar once the page has scrolled ----------
   const nav = document.querySelector('.nav');
-  lenis.on('scroll', ({ direction, scroll }) => nav.classList.toggle('hide', direction === 1 && scroll > 200));
+  const navBar = (y) => nav.classList.toggle('scrolled', y > 40);
+  lenis.on('scroll', ({ scroll }) => navBar(scroll));
+  navBar(window.scrollY);
 
   // ---------- page progress line ----------
   gsap.to('.progress', { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: 0.3 } });

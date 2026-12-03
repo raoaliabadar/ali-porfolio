@@ -160,6 +160,79 @@ export function createScreen() {
     g.fillStyle = `rgba(2,2,3,${Math.min(1, Math.max(flicker, (dead - 0.45) / 0.4))})`;
     g.fillRect(0, 0, W, H);
   }
+  // ---------- boot screen: dark green, the monogram draws itself, the name rises letter by letter ----------
+  const BOOT_END = 3.3, BOOT_OUT = 0.6;
+  const NAME = 'Rao Ali Badar';
+  const k01 = (x) => Math.min(1, Math.max(0, x));
+  function drawBoot(bt) {
+    // the panel lights from black into a deep green glow
+    g.fillStyle = '#040605'; g.fillRect(0, 0, W, H);
+    g.globalAlpha = k01(bt / 0.5);
+    const bg = g.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H * 0.5, W * 0.75);
+    bg.addColorStop(0, '#2a7656'); bg.addColorStop(0.45, '#17493a'); bg.addColorStop(1, '#0a1e17');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    // a soft band of light passes across once
+    const sweep = k01((bt - 0.2) / 1.6);
+    if (sweep > 0 && sweep < 1) {
+      const sx = -300 + sweep * (W + 600);
+      const lg = g.createLinearGradient(sx - 220, 0, sx + 220, 0);
+      lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, 'rgba(200,255,225,0.10)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = lg; g.fillRect(0, 0, W, H);
+    }
+    g.globalAlpha = 1;
+
+    const cx = W / 2, cy = H / 2 - 110;
+    // monogram: the rounded square is drawn as a line, then fills, then "RA" fades in
+    const m = ease((bt - 0.25) / 0.9), S = 132, R = 34;
+    if (m > 0) {
+      g.save(); g.translate(cx, cy); g.scale(0.86 + 0.14 * m, 0.86 + 0.14 * m);
+      const fillIn = k01((bt - 0.95) / 0.4);
+      if (fillIn > 0) { g.fillStyle = `rgba(168,224,195,${0.16 * fillIn})`; rr(g, -S / 2, -S / 2, S, S, R); g.fill(); }
+      const perim = 4 * (S - 2 * R) + 2 * Math.PI * R;
+      g.setLineDash([perim]); g.lineDashOffset = perim * (1 - m);
+      g.strokeStyle = '#a8e0c3'; g.lineWidth = 5; g.lineCap = 'round';
+      rr(g, -S / 2, -S / 2, S, S, R); g.stroke();
+      g.setLineDash([]);
+      const ra = k01((bt - 0.8) / 0.4);
+      g.globalAlpha = ra; g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = `600 58px ${SERIF}`; g.fillText('RA', 0, 4 + 10 * (1 - ra));
+      g.globalAlpha = 1; g.restore();
+    }
+
+    // the name: each letter rises and fades in, left to right
+    g.font = `600 74px ${SERIF}`; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    const widths = [...NAME].map((ch) => g.measureText(ch).width), total = widths.reduce((p, q) => p + q, 0) - 2 * (NAME.length - 1);
+    let x = cx - total / 2;
+    [...NAME].forEach((ch, i) => {
+      const e = ease((bt - 1.05 - i * 0.045) / 0.4);
+      g.globalAlpha = e; g.fillStyle = '#ffffff';
+      g.fillText(ch, x, cy + 170 + 34 * (1 - e));
+      x += widths[i] - 2;
+    });
+    // subtitle, letter-spaced
+    const st = ease((bt - 1.75) / 0.5);
+    g.globalAlpha = st; g.fillStyle = '#a8e0c3'; g.textAlign = 'center';
+    g.font = `600 21px ${SANS}`;
+    const sub = 'A C C O U N T I N G   &   F I N A N C E';
+    g.fillText(sub, cx, cy + 222 + 10 * (1 - st));
+    g.globalAlpha = 1;
+
+    // loading bar with what it is opening, then "Ready"
+    const lp = k01((bt - 1.6) / 1.4);
+    if (bt > 1.5) {
+      const bw = 300, by = cy + 300;
+      g.globalAlpha = k01((bt - 1.5) / 0.3);
+      g.fillStyle = 'rgba(255,255,255,0.14)'; rr(g, cx - bw / 2, by, bw, 6, 3); g.fill();
+      g.fillStyle = '#a8e0c3'; rr(g, cx - bw / 2, by, Math.max(6, bw * ease(lp)), 6, 3); g.fill();
+      const msgs = ['Opening general ledger', 'Loading bank statement', 'Loading billing tracker', 'Ready ✓'];
+      g.fillStyle = lp >= 1 ? '#ffffff' : 'rgba(255,255,255,0.62)';
+      g.font = `500 19px ${SANS}`; g.textBaseline = 'middle';
+      g.fillText(msgs[lp >= 1 ? 3 : Math.min(2, Math.floor(lp * 3))], cx, by + 40);
+      g.globalAlpha = 1;
+    }
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+  }
+
   function drawBase(time, power, bootT, mode, modeT) {
     g.clearRect(0, 0, W, H);
     if (!power) {
@@ -168,26 +241,19 @@ export function createScreen() {
       g.fillStyle = rg; g.fillRect(0, 0, W, H);
       tex.needsUpdate = true; return;
     }
-    // wallpaper-ish base
-    g.fillStyle = '#f6f8f7'; g.fillRect(0, 0, W, H);
-
-    if (bootT < 1.9) {
-      const p = Math.min(1, bootT / 1.6);
-      g.fillStyle = '#f6f8f7'; g.fillRect(0, 0, W, H);
-      g.save(); g.translate(W / 2, H / 2 - 30);
-      g.strokeStyle = C.line; g.lineWidth = 6;
-      g.beginPath(); g.arc(0, 0, 58, 0, 7); g.stroke();
-      g.strokeStyle = C.green; g.lineCap = 'round';
-      g.beginPath(); g.arc(0, 0, 58, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); g.stroke();
-      g.fillStyle = C.ink; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.font = `600 50px ${SERIF}`; g.fillText('RA', 0, 3);
-      g.font = `600 36px ${SERIF}`; g.fillText('Workbook', 0, 116);
-      g.font = `500 21px ${SANS}`; g.fillStyle = C.mut;
-      const m = ['Opening general ledger…', 'Loading bank statement…', 'Loading billing tracker…', 'Ready'];
-      g.fillText(m[Math.min(3, Math.floor(p * 4))], 0, 160);
-      g.restore(); tex.needsUpdate = true; return;
+    if (bootT < BOOT_END) { drawBoot(bootT); tex.needsUpdate = true; return; }
+    drawContent(bootT - BOOT_END, mode, modeT, time);
+    // the boot screen slides up and away, uncovering the dashboard as it builds
+    const k = (bootT - BOOT_END) / BOOT_OUT;
+    if (k < 1) {
+      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      g.save(); g.translate(0, -H * e); drawBoot(BOOT_END); g.restore();
+      g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, H * (1 - e) - 2, W, 4);
     }
-    const t = bootT - 1.9;
+    tex.needsUpdate = true;
+  }
+  function drawContent(t, mode, modeT, time) {
+    g.fillStyle = '#f6f8f7'; g.fillRect(0, 0, W, H);
     if (mode === 'ledger' || mode === 'crm') {
       // shared chrome
       g.fillStyle = '#eef2f0'; g.fillRect(0, 0, W, 64);
@@ -226,7 +292,7 @@ export function createScreen() {
       g.fillText(`${done} of ${rows.length} lines matched to the ledger`, 48, 800);
       g.fillStyle = '#dfe6e2'; rr(g, 520, 790, 700, 12, 6); g.fill();
       if (done) { g.fillStyle = C.green; rr(g, 520, 790, 700 * (done / rows.length), 12, 6); g.fill(); }
-      tex.needsUpdate = true; return;
+      return;
     }
     if (mode === 'crm') {
       // onboarding automation: each step ticks off in order, like a workflow run
@@ -255,11 +321,10 @@ export function createScreen() {
       g.fillStyle = allDone ? 'rgba(31,92,69,0.12)' : '#f1f4f2'; rr(g, 948, 322, 264, 40, 12); g.fill();
       g.fillStyle = allDone ? C.green : C.mut; g.font = `700 16px ${SANS}`;
       g.fillText(allDone ? '✓ Client ready to bill' : 'Workflow running…', 964, 343);
-      tex.needsUpdate = true; return;
+      return;
     }
 
     drawDash(t, time);
-    tex.needsUpdate = true;
   }
 
   // ---------- dashboard: one sample business, numbers drift a little so it reads as live ----------

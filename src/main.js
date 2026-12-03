@@ -347,6 +347,7 @@ function tick() {
   const on = open > 0.55 && intro.v < 0.6;
   if (on && !powered) bootAt = heroPin.progress < 1 ? t : t - 9; // the boot screen only plays in the hero
   powered = on;
+  laptop.setBacklight(on ? Math.min(1, Math.max(0, (t - bootAt - 0.4) / 1.2)) * (1 - seg(crk.v, 0.5, 0.7)) : 0);
   const lapOnScreen = Math.abs(mob ? V.my : V.y) < 9;
   if (open > 0.02 && lapOnScreen && t - lastScreen > 1 / 30) {
     laptop.screen.draw(t, on, t - bootAt, screenMode, t - modeStart);

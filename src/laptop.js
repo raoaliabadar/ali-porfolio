@@ -197,6 +197,14 @@ export function buildLaptop() {
   const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, W - 0.7, 24), wellMat);
   hinge.rotation.z = Math.PI / 2; hinge.position.set(0, BASE_H - 0.02, HINGE.z - 0.03);
   deck.add(hinge);
+  // diamond-cut edge: a thin bright chamfer round the top of the deck
+  const edgeMat = new THREE.MeshStandardMaterial({ color: 0x8a8e96, metalness: 1, roughness: 0.18 });
+  const edgeTop = W - 0.056, edgeTopD = D - 0.056, edgeR = CORNER - 0.028;
+  const edgeShape = roundedRect(edgeTop, edgeTopD, edgeR);
+  edgeShape.holes.push(roundedRect(edgeTop - 0.022, edgeTopD - 0.022, edgeR - 0.011));
+  const edge = new THREE.Mesh(new THREE.ShapeGeometry(edgeShape, 10).rotateX(-Math.PI / 2), edgeMat);
+  edge.position.y = BASE_H + 0.0004;
+  deck.add(edge);
 
   // ---------- keys: one rounded key per slot of a full keyboard ----------
   const keysGroup = new THREE.Group();
@@ -209,7 +217,15 @@ export function buildLaptop() {
     keysGroup.add(m);
     return { ...k, m, y: BASE_H + KEY_H / 2 - 0.004 };
   });
-  addLegends(keys);
+  const legendMat = addLegends(keys);
+  // keyboard backlight: legends brighten and a soft green glow shows between the keys once the laptop is on
+  const legendOff = new THREE.Color(0x9ba1a6), legendOn = new THREE.Color(0xffffff);
+  wellMat.emissive = new THREE.Color(0x2f8a63);
+  function setBacklight(v) {
+    legendMat.color.lerpColors(legendOff, legendOn, v);
+    wellMat.emissiveIntensity = 0.55 * v;
+  }
+  setBacklight(0);
 
   // scattered start pose for every key, and the order they settle in (centre outwards, with jitter)
   const rnd = seeded(20261201);
@@ -279,22 +295,44 @@ export function buildLaptop() {
   const stacks = [[2.2, 0.55, 7], [2.62, 0.02, 4], [2.24, -0.42, 2], [-2.22, 0.6, 5], [-2.58, 0.12, 2]];
   const coinRnd = seeded(77);
   const coins = [];
-  stacks.forEach(([sx, sz, n]) => {
+  // a soft four-point glint, shown on a top coin when it catches the light
+  const [gc, gg] = makeCanvas(128, 128);
+  const glow = gg.createRadialGradient(64, 64, 0, 64, 64, 64);
+  glow.addColorStop(0, 'rgba(255,250,225,1)'); glow.addColorStop(0.12, 'rgba(255,236,170,0.75)'); glow.addColorStop(0.4, 'rgba(255,220,140,0)');
+  gg.fillStyle = glow; gg.fillRect(0, 0, 128, 128);
+  gg.fillStyle = 'rgba(255,248,220,0.9)';
+  [[64, 2, 64, 126, 3], [2, 64, 126, 64, 3]].forEach(([x0, y0, x1, y1, w]) => {
+    gg.beginPath();
+    if (x0 === x1) { gg.moveTo(64, y0); gg.lineTo(64 + w, 64); gg.lineTo(64, y1); gg.lineTo(64 - w, 64); }
+    else { gg.moveTo(x0, 64); gg.lineTo(64, 64 - w); gg.lineTo(x1, 64); gg.lineTo(64, 64 + w); }
+    gg.closePath(); gg.fill();
+  });
+  const glintMat = new THREE.SpriteMaterial({ map: canvasTex(gc), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 });
+  stacks.forEach(([sx, sz, n], si) => {
     for (let i = 0; i < n; i++) {
       const c = makeCoin();
       c.scale.setScalar(coinScale);
       c.userData.home = new THREE.Vector3(sx + (coinRnd() - 0.5) * 0.03, i * coinH, sz + (coinRnd() - 0.5) * 0.03);
       c.userData.ry = coinRnd() * 6.283;
       c.userData.level = i;
+      c.userData.spin = 2 + (i % 2); // half-turns while falling
+      if (i === n - 1) {
+        // the top coin of each stack flips now and then, at its own time
+        c.userData.top = true; c.userData.flipPh = 2 + si * 0.9;
+        const s = new THREE.Sprite(glintMat.clone());
+        s.scale.setScalar(0.42);
+        c.userData.glint = s; group.add(s);
+      }
       group.add(c); coins.push(c);
     }
   });
+  const FLIP_CYCLE = 6.5, FLIP = 1.1, WOBBLE = 0.6;
   // drop order: bottom layer of every stack first, then the next layer up
   [...coins].sort((p, q) => p.userData.level - q.userData.level || p.userData.home.x - q.userData.home.x)
     .forEach((c, i, arr) => { c.userData.delay = ASM.coins[0] + (i / (arr.length - 1)) * (ASM.coins[1] - ASM.coins[0] - 0.05); });
 
   // ---------- assembly ----------
-  const fadeDeck = fader([alu, wellMat, grillMat]);
+  const fadeDeck = fader([alu, wellMat, grillMat, edgeMat]);
   const fadePad = fader([padMat, touchMat]);
   const fadeLid = fader([aluLid, bezelMat, scrMat, glossMat]);
   const qI = new THREE.Quaternion();
@@ -352,10 +390,40 @@ export function buildLaptop() {
     coins.forEach((c) => {
       const u = c.userData, p = seg(a, u.delay, u.delay + 0.05);
       c.visible = p > 0;
+      if (u.glint) u.glint.visible = c.visible;
       if (!c.visible) return;
-      c.position.copy(u.home); c.position.y += 1.1 * (1 - p * p); // falls, speeding up
-      c.rotation.set((1 - p) * 0.7, u.ry, (1 - p) * 0.4);
+      // falls, speeding up, turning over like a tossed coin
+      c.position.copy(u.home); c.position.y += 1.1 * (1 - p * p);
+      let rx = (1 - p) * Math.PI * u.spin, rz = (1 - p) * 0.4, glint = 0;
+      // lands with a small bounce and a wobble that dies out
+      const b = seg(a, u.delay + 0.05, u.delay + 0.1);
+      if (p >= 1 && b < 1) {
+        c.position.y += Math.abs(Math.sin(b * Math.PI * 2)) * 0.07 * (1 - b);
+        rx = Math.cos(b * Math.PI * 6) * 0.14 * (1 - b); rz = Math.sin(b * Math.PI * 6) * 0.14 * (1 - b);
+      }
+      // once everything has landed, the top coins flip up and land again, one stack at a time
+      if (u.top && b >= 1) {
+        const cyc = (t + u.flipPh) % FLIP_CYCLE;
+        if (cyc < FLIP) {
+          const f = cyc / FLIP;
+          c.position.y += Math.sin(f * Math.PI) * 0.55;
+          rx = easeIO(f) * Math.PI * 2;
+        } else if (cyc < FLIP + WOBBLE) {
+          const w = (cyc - FLIP) / WOBBLE;
+          rx = Math.cos(w * Math.PI * 7) * 0.12 * (1 - w); rz = Math.sin(w * Math.PI * 7) * 0.12 * (1 - w);
+          glint = Math.sin(Math.min(1, w * 1.6) * Math.PI);
+        }
+        // a slower glint between flips, as if the light moves across it
+        const g2 = (t * 0.7 + u.flipPh * 1.7) % 4;
+        if (g2 < 0.5) glint = Math.max(glint, Math.sin((g2 / 0.5) * Math.PI) * 0.7);
+      }
+      c.rotation.set(rx, u.ry, rz);
       c.scale.setScalar(coinScale * (0.75 + 0.25 * p));
+      if (u.glint) {
+        u.glint.position.set(c.position.x + 0.1, c.position.y + 0.08, c.position.z + 0.12);
+        u.glint.material.opacity = glint;
+        u.glint.material.rotation = t * 0.6;
+      }
     });
 
     return easeIO(seg(a, ...ASM.open));
@@ -444,5 +512,5 @@ export function buildLaptop() {
     });
   }
 
-  return { group, lidPivot, screen, assemble, fitMeshes, breakScreen, screenMesh: scr };
+  return { group, lidPivot, screen, assemble, fitMeshes, breakScreen, setBacklight, screenMesh: scr };
 }

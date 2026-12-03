@@ -1,5 +1,11 @@
 # Changes
 
+## 2026-12-03 (2): fixed nav, coin motion, laptop finish, new boot screen
+- **Nav:** no longer hides when you scroll down; it stays at the top. Once the page scrolls it sits on a frosted white bar (dark green over the contact block), so text never runs under it.
+- **Coins:** turn over like tossed coins as they fall, land with a small bounce and wobble, and afterwards the top coin of each stack flips up and lands again now and then, one stack at a time, with a soft gold glint.
+- **Laptop:** a thin bright diamond-cut edge round the deck, and a keyboard backlight: when the screen powers on the key legends brighten and a soft green glow shows round the keys (it goes dark when the screen breaks).
+- **Boot screen:** the white "Workbook" screen is replaced. The panel lights up dark green, a band of light passes across, the RA monogram draws itself and fills, the name "Rao Ali Badar" rises letter by letter with "Accounting & Finance" under it, a loading bar runs to "Ready ✓", then the boot screen slides up and the dashboard builds underneath.
+
 ## 2026-12-03: new laptop model
 - **Laptop:** the MacBook model is replaced by a 16" laptop modelled in code at real proportions. The old model's keys flew in as thin strips, its trackpad showed as a pale see-through panel, and the lid had no thickness. The new one has a rounded aluminium body, a full keyboard (function row, five rows, arrow keys) with printed legends, speaker grilles, a hinge, a dark trackpad, a solid lid with a black glass bezel and a camera dot. The keys still float in and build the keyboard, the screen still shows the dashboard and still cracks and breaks in "What I do".
 - The unused MacBook file and its footer credit are removed; the build is smaller.
