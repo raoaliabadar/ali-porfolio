@@ -1,5 +1,9 @@
 # Changes
 
+## 2026-12-03: new laptop model
+- **Laptop:** the MacBook model is replaced by a 16" laptop modelled in code at real proportions. The old model's keys flew in as thin strips, its trackpad showed as a pale see-through panel, and the lid had no thickness. The new one has a rounded aluminium body, a full keyboard (function row, five rows, arrow keys) with printed legends, speaker grilles, a hinge, a dark trackpad, a solid lid with a black glass bezel and a camera dot. The keys still float in and build the keyboard, the screen still shows the dashboard and still cracks and breaks in "What I do".
+- The unused MacBook file and its footer credit are removed; the build is smaller.
+
 ## 2026-12-02 (2): black laptop, realistic screen break, receipt tape
 - **Laptop:** space black finish; printed MacBook legends on every key; the open chin under the display is closed with black glass; the trackpad (single-sided in the model) is drawn double-sided so it no longer shows the page through it.
 - **Screen break:** no longer pushes in until the screen fills the window. The laptop stays in frame, jagged cracks with hairline branches spread from the impact, the LCD bleeds black ink with stuck coloured columns and flickers out, the loose glass round the impact falls out, then the laptop drops out of view.
