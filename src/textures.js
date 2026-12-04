@@ -96,68 +96,103 @@ export function createScreen() {
     return out.length ? out : [''];
   }
 
-  // crack overlay: { impact: [x, y], lines: [[x0, y0, x1, y1], ...] } in canvas px, or null
+  // crack overlay, or null: { net, c, dead } where net = { impact: [x, y], segs, chips } in canvas px (see laptop.js),
+  // c = how far the cracks have run (0..1), dead = how far the panel has died (0..1)
   let crack = null;
-  const setCrack = (c) => { crack = c; };
-  function draw(time, power, bootT, mode = 'dash', modeT = 9) {
-    drawBase(time, power, bootT, mode, modeT);
-    if (!crack) return;
-    const [ix, iy] = crack.impact, dead = crack.dead || 0;
-    if (dead > 0) drawDeadPanel(time, ix, iy, dead, crack.holes || []);
-    // glass cracks: jagged lines with a dark edge and a bright refraction line, plus hairline branches
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    const jag = (x0, y0, x1, y1, amp) => {
-      const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(len / 18));
-      const nx = -(y1 - y0) / (len || 1), ny = (x1 - x0) / (len || 1);
-      g.moveTo(x0, y0);
-      for (let i = 1; i <= n; i++) {
-        const f = i / n, j = i === n ? 0 : (hash(x0 * 0.37 + i * 1.7, y0 * 0.53) - 0.5) * amp;
-        g.lineTo(x0 + (x1 - x0) * f + nx * j, y0 + (y1 - y0) * f + ny * j);
-      }
-    };
-    [['rgba(10,12,14,0.45)', 2.2, 1], ['rgba(255,255,255,0.85)', 0.9, 0]].forEach(([col, lw, off]) => {
-      g.strokeStyle = col; g.lineWidth = lw; g.beginPath();
-      crack.lines.forEach(([x0, y0, x1, y1]) => {
-        jag(x0 + off, y0 + off, x1 + off, y1 + off, 9);
-        // a short hairline branching off the middle of longer cracks
-        const len = Math.hypot(x1 - x0, y1 - y0);
-        if (len > 120) {
-          const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, a = Math.atan2(y1 - y0, x1 - x0) + (hash(x0, y1) > 0.5 ? 0.7 : -0.7);
-          jag(mx + off, my + off, mx + Math.cos(a) * len * 0.22 + off, my + Math.sin(a) * len * 0.22 + off, 5);
-        }
+  const setCrack = (v) => { crack = v; };
+  const poly = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
+  const CRACK_W = [0.9, 1.6, 2.6];
+  // strokes the born segments of one width class at a time (one path per class keeps it fast)
+  function strokeCracks(segs, c, style, wk, wadd, off, pick) {
+    g.strokeStyle = style;
+    CRACK_W.forEach((w, wc) => {
+      g.lineWidth = w * wk + wadd; g.beginPath();
+      segs.forEach((s) => {
+        if (s.wc !== wc || s.b > c || !pick(s)) return;
+        g.moveTo(s.x0 + off, s.y0 + off); g.lineTo(s.x1 + off, s.y1 + off);
       });
       g.stroke();
     });
-    // crushed glass at the point of impact
-    const burst = g.createRadialGradient(ix, iy, 0, ix, iy, 46);
-    burst.addColorStop(0, 'rgba(255,255,255,0.9)'); burst.addColorStop(0.5, 'rgba(230,236,240,0.35)'); burst.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = burst; g.beginPath(); g.arc(ix, iy, 46, 0, 7); g.fill();
+  }
+  function draw(time, power, bootT, mode = 'dash', modeT = 9) {
+    drawBase(time, power, bootT, mode, modeT);
+    if (!crack) return;
+    const { net, c, dead = 0 } = crack, [ix, iy] = net.impact;
+    if (dead > 0) drawDeadPanel(time, net, dead);
+    // glass chips round the impact each tilt a little, so each catches the light differently;
+    // a chip that has fallen out leaves a black hole with a bright broken edge
+    net.chips.forEach((ch) => {
+      if (ch.b > c) return;
+      poly(ch.poly);
+      if (ch.out) {
+        g.fillStyle = '#010102'; g.fill();
+        g.strokeStyle = 'rgba(235,245,250,0.75)'; g.lineWidth = 1.2; g.stroke();
+      } else { g.fillStyle = `rgba(235,245,250,${ch.a})`; g.fill(); }
+    });
+    // cracks: a soft dark line, a crisp shadow, then a bright refraction line whose brightness varies along the crack
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    strokeCracks(net.segs, c, 'rgba(0,0,0,0.16)', 1, 3, 0.6, () => true);
+    strokeCracks(net.segs, c, 'rgba(0,0,0,0.62)', 1, 0.6, 0.8, () => true);
+    const lit = 1 - dead * 0.35;
+    [0.4, 0.7, 1].forEach((lv, l) => strokeCracks(net.segs, c, `rgba(255,255,255,${(lv * lit).toFixed(2)})`, 0.7, 0.2, 0, (s) => s.l === l));
+    // crushed glass right at the impact
+    const rb = 30 * Math.min(1, c * 10);
+    const burst = g.createRadialGradient(ix, iy, 0, ix, iy, rb + 1);
+    burst.addColorStop(0, 'rgba(255,255,255,0.95)'); burst.addColorStop(0.35, 'rgba(240,248,252,0.6)'); burst.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = burst; g.beginPath(); g.arc(ix, iy, rb + 1, 0, 7); g.fill();
     tex.needsUpdate = true;
   }
-  // a broken LCD: black ink bleeding out from the impact, stuck coloured columns, flicker, then dark
-  function drawDeadPanel(time, ix, iy, dead, holes) {
-    const ink = Math.min(1, dead * 1.6);
-    for (let i = 0; i < 7; i++) {
-      const a = hash(i, 3.1) * 6.283, d = 40 + hash(i, 7.7) * 260;
-      const bx = ix + Math.cos(a) * d * ink, by = iy + Math.sin(a) * d * ink * 0.7, r = (60 + hash(i, 1.3) * 150) * ink;
-      const rg = g.createRadialGradient(bx, by, 0, bx, by, r);
-      rg.addColorStop(0, 'rgba(0,0,0,0.97)'); rg.addColorStop(0.78, 'rgba(4,4,8,0.92)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = rg; g.beginPath(); g.arc(bx, by, r, 0, 7); g.fill();
+  // a broken LCD: liquid crystal leaks out along the cracks as black ink with a rainbow fringe, rows of the
+  // picture tear and slip, stuck coloured columns flicker, then the backlight gives out
+  function drawDeadPanel(time, net, dead) {
+    const [ix, iy] = net.impact;
+    // tearing: a few bands of the picture shift sideways, changing every few frames
+    if (dead < 0.55) {
+      const fr = Math.floor(time * 14);
+      for (let i = 0; i < 4; i++) {
+        if (hash(i, fr) > 0.35 + dead) continue;
+        const y = hash(fr, i * 3.3) * H, h = 4 + hash(i * 1.7, fr) * 46, dx = (hash(fr * 0.3, i) - 0.5) * 120 * Math.min(1, dead * 4);
+        g.drawImage(c, 0, y, W, h, dx, y, W, h);
+      }
     }
+    // ink along the cracks: wide near the impact, thinning out, spreading further as the panel dies
+    const R = 50 + 260 * ease(Math.min(1, dead * 1.4));
+    const ink = net.segs.filter((s) => s.d < R && s.wc > 0);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    [[0, 'rgba(110,80,190,0.16)', 9], [1, 'rgba(60,200,230,0.12)', 4], [2, 'rgba(2,2,4,0.94)', 0]].forEach(([, col, extra]) => {
+      g.strokeStyle = col;
+      for (let band = 0; band < 4; band++) {
+        const w = 15 * (1 - (band + 0.5) / 4) * Math.min(1, dead * 3) + 1;
+        g.lineWidth = w + extra; g.beginPath();
+        ink.forEach((s) => {
+          if (Math.min(3, Math.floor((s.d / R) * 4)) !== band) return;
+          g.moveTo(s.x0, s.y0); g.lineTo(s.x1, s.y1);
+        });
+        g.stroke();
+      }
+    });
+    // the black pool at the impact, ragged at the edge
+    const pr = 18 + 105 * ease(Math.min(1, dead * 1.3));
+    const halo = g.createRadialGradient(ix, iy, pr * 0.5, ix, iy, pr * 2.2);
+    halo.addColorStop(0, 'rgba(0,0,0,0.55)'); halo.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = halo; g.beginPath(); g.arc(ix, iy, pr * 2.2, 0, 7); g.fill();
+    const rim = [];
+    for (let i = 0; i < 40; i++) { const a = (i / 40) * 6.283, r = pr * (0.62 + 0.5 * hash(i, 4.4) + 0.2 * hash(i * 0.5 | 0, 8.1)); rim.push([ix + Math.cos(a) * r, iy + Math.sin(a) * r * 0.85]); }
+    poly(rim);
+    g.strokeStyle = 'rgba(110,80,190,0.18)'; g.lineWidth = 8; g.stroke();
+    g.fillStyle = '#010103'; g.fill();
+    // stuck columns of single colours, coming on one by one and flickering
     const cols = ['#ff2bd6', '#28ff8a', '#ffffff', '#2b7bff', '#ffe23d'];
-    for (let i = 0; i < 9; i++) {
-      const x = (hash(i, 9.9) * W) | 0, w = 1 + ((hash(i, 2.2) * 4) | 0);
-      g.globalAlpha = Math.min(1, dead * 3) * (0.55 + 0.45 * Math.sin(time * 40 + i));
+    for (let i = 0; i < 11; i++) {
+      if (hash(i, 5.5) > dead * 2.4) continue;
+      const x = (hash(i, 9.9) * W) | 0, w = 1 + ((hash(i, 2.2) * 5) | 0);
+      g.globalAlpha = 0.5 + 0.5 * Math.sin(time * 37 + i * 2.1);
       g.fillStyle = cols[i % cols.length]; g.fillRect(x, 0, w, H);
     }
     g.globalAlpha = 1;
-    holes.forEach((poly) => {
-      g.fillStyle = '#020203'; g.beginPath();
-      poly.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-      g.closePath(); g.fill();
-    });
-    const flicker = dead > 0.3 && dead < 0.5 && Math.sin(time * 70) > 0.6 ? 0.35 : 0;
-    g.fillStyle = `rgba(2,2,3,${Math.min(1, Math.max(flicker, (dead - 0.45) / 0.4))})`;
+    // the backlight flickers, then goes out (the cracks stay visible on the dark glass)
+    const flicker = dead > 0.3 && dead < 0.5 && Math.sin(time * 70) > 0.6 ? 0.45 : 0;
+    g.fillStyle = `rgba(2,2,3,${Math.min(0.97, Math.max(flicker, (dead - 0.42) / 0.38))})`;
     g.fillRect(0, 0, W, H);
   }
   // ---------- boot screen: dark green, the monogram draws itself, the name rises letter by letter ----------

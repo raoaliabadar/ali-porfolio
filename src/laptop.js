@@ -21,21 +21,14 @@ const seeded = (seed) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-// assembly timeline, as fractions of a
+// assembly timeline, as fractions of a. At a = 0 the laptop is an exploded view: deck, a floating
+// keyboard, trackpad and the upright lid each hover off their places; then they close up in order.
 export const ASM = {
-  keys: [0, 0.56], keyDur: 0.17,
-  deck: [0.38, 0.62], pad: [0.5, 0.68], lid: [0.6, 0.8], open: [0.8, 1], coins: [0.78, 0.98],
+  deck: [0, 0.28], keys: [0.05, 0.5], keyDur: 0.11, pad: [0.42, 0.56], lid: [0.3, 0.62], coins: [0.8, 0.98],
 };
-
-// fades materials in/out; a material is only transparent while it is fading
-function fader(mats) {
-  const list = mats.map((m) => ({ m, o: m.opacity, tr: m.transparent }));
-  return (f) => list.forEach((e) => {
-    const want = e.tr || f < 0.999;
-    if (e.m.transparent !== want) { e.m.transparent = want; e.m.needsUpdate = true; }
-    e.m.opacity = e.o * f;
-  });
-}
+// how far each part hovers off its place in the exploded view (laptop units, scaled by `spread`)
+const EXPLODE = { deck: -0.32, keys: 0.82, grid: 0.2, padY: 0.3, padZ: 0.65, lidY: 0.6, lidZ: -0.75 };
+const LID_STAND = 1.73; // the lid's opening angle in the finished hero pose (0.92 × 1.88)
 
 // ---------- dimensions (laptop units: 3.4 wide; base from y = 0, centred on x / z) ----------
 const W = 3.4, D = 2.36, BASE_H = 0.13, CORNER = 0.17;
@@ -227,17 +220,11 @@ export function buildLaptop() {
   }
   setBacklight(0);
 
-  // scattered start pose for every key, and the order they settle in (centre outwards, with jitter)
+  // keys drop into their slots as a sweep from left to right (slightly back to front), a little jittered
   const rnd = seeded(20261201);
-  keys.forEach((k) => {
-    const ang = rnd() * Math.PI * 2, rad = 0.9 + rnd() * 1.25;
-    k.s0 = new THREE.Vector3(Math.cos(ang) * rad * 1.05 - 0.15, 0.35 + rnd() * 1.2, Math.sin(ang) * rad * 0.7);
-    k.q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 5.5, (rnd() - 0.5) * 5.5, (rnd() - 0.5) * 5.5));
-    k.ph = rnd() * 6.283; k.sp = 0.5 + rnd() * 0.6;
-    k.order = Math.hypot(k.x, (k.z - kbCz) * 1.8) + rnd() * 0.55;
-  });
-  const span = ASM.keys[1] - ASM.keys[0] - ASM.keyDur;
-  [...keys].sort((p, q) => p.order - q.order).forEach((k, i, arr) => { k.delay = ASM.keys[0] + (i / (arr.length - 1)) * span; });
+  keys.forEach((k) => { k.order = ((k.x + KB_W / 2) / KB_W) * 0.8 + ((k.z - KB_BACK) / KB_D) * 0.2 + rnd() * 0.06; });
+  const maxOrder = Math.max(...keys.map((k) => k.order));
+  keys.forEach((k) => { k.delay = ASM.keys[0] + (k.order / maxOrder) * (ASM.keys[1] - ASM.keys[0] - ASM.keyDur); });
 
   // trackpad (dark glass, flush with the deck) and the Touch ID button's ring
   const padMat = new THREE.MeshPhysicalMaterial({ color: 0x111215, metalness: 0.2, roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.35, envMapIntensity: 0.3 });
@@ -332,60 +319,47 @@ export function buildLaptop() {
     .forEach((c, i, arr) => { c.userData.delay = ASM.coins[0] + (i / (arr.length - 1)) * (ASM.coins[1] - ASM.coins[0] - 0.05); });
 
   // ---------- assembly ----------
-  const fadeDeck = fader([alu, wellMat, grillMat, edgeMat]);
-  const fadePad = fader([padMat, touchMat]);
-  const fadeLid = fader([aluLid, bezelMat, scrMat, glossMat]);
-  const qI = new THREE.Quaternion();
   let keysSettled = false;
-
-  const pS = new THREE.Vector3(), pH = new THREE.Vector3(), pT = new THREE.Vector3(), qIdle = new THREE.Quaternion(), eIdle = new THREE.Euler();
+  // the floating keyboard: a loose grid above the deck with a slow wave running through it;
+  // each key falls (speeding up) into its slot, then dips like a pressed key and springs back
   function placeKeys(a, t, spread) {
+    const grid = 1 + EXPLODE.grid * spread;
     keys.forEach((k) => {
       const p = seg(a, k.delay, k.delay + ASM.keyDur), { m } = k;
-      pT.set(k.x, k.y, k.z);
-      m.scale.setScalar(1 + 0.3 * (1 - easeOut(p)));
-      if (p >= 1) { m.position.copy(pT); m.quaternion.identity(); return; }
-      // drifting and slowly tumbling while scattered
-      pS.copy(k.s0).multiplyScalar(spread);
-      pS.x += Math.sin(t * k.sp + k.ph) * 0.08;
-      pS.y += Math.cos(t * k.sp * 0.8 + k.ph) * 0.1;
-      pS.z += kbCz + Math.sin(t * k.sp * 0.6 + k.ph * 2) * 0.06;
-      qIdle.setFromEuler(eIdle.set(t * 0.22 * k.sp, t * 0.17 * k.sp, 0)).premultiply(k.q0);
-      pH.copy(pT); pH.y += 0.34; // glide to just above its slot ...
-      if (p < 0.8) {
-        const f = easeIO(p / 0.8);
-        m.position.lerpVectors(pS, pH, f);
-        m.position.y += Math.sin(f * Math.PI) * 0.28; // arc in, not a straight line
-        m.quaternion.slerpQuaternions(qIdle, qI, easeOut(Math.min(1, p / 0.7)));
-      } else {
-        const f = (p - 0.8) / 0.2; // ... then drop into place
-        m.position.lerpVectors(pH, pT, f * f);
-        m.quaternion.identity();
-      }
+      if (p >= 1) { m.position.set(k.x, k.y, k.z); m.rotation.set(0, 0, 0); return; }
+      const ph = t * 1.6 - k.x * 1.4 - (k.z - kbCz) * 2.4;
+      const hx = k.x * grid, hz = kbCz + (k.z - kbCz) * grid;
+      const hy = k.y + (EXPLODE.keys + Math.sin(ph) * 0.035) * spread;
+      const f = Math.min(1, p / 0.78), free = 1 - f;
+      m.position.set(hx + (k.x - hx) * easeOut(f), hy + (k.y - hy) * f * f, hz + (k.z - hz) * easeOut(f));
+      if (p > 0.78) m.position.y = k.y - Math.sin(((p - 0.78) / 0.22) * Math.PI) * 0.012;
+      m.rotation.set(Math.cos(ph) * 0.1 * free * spread, 0, Math.cos(ph) * 0.05 * free * spread);
     });
   }
 
-  // a: 0 (scattered kit) → 1 (finished). spread shrinks the key cloud on phones.
+  // a: 0 (exploded view) → 1 (finished). spread scales the explosion (smaller on phones, larger during the intro).
   // Returns how far the lid is open (0..1).
   function assemble(a, t = 0, spread = 1) {
     const done = a >= ASM.keys[1];
     if (!(done && keysSettled)) placeKeys(a, t, spread);
     keysSettled = done;
 
+    // deck rises into place first, so the keys have something to land on
     const fd = easeOut(seg(a, ...ASM.deck));
-    deck.position.y = -0.9 * (1 - fd);
-    deck.rotation.x = 0.12 * (1 - fd);
-    deck.visible = fd > 0.002; fadeDeck(fd);
-    shadow.visible = deck.visible; shadow.material.opacity = 0.55 * fd;
+    deck.position.y = EXPLODE.deck * spread * (1 - fd) + Math.sin(t * 1.3) * 0.02 * spread * (1 - fd);
+    shadow.position.y = deck.position.y - 0.01;
+    shadow.material.opacity = 0.2 + 0.35 * fd;
 
-    const fp = easeOut(seg(a, ...ASM.pad));
-    pad.position.set(0, 0.25 * (1 - fp), 1.1 * (1 - fp));
-    pad.visible = fp > 0.002; fadePad(fp);
+    // trackpad hovers in front of the deck, then slides back and drops in
+    const fp = seg(a, ...ASM.pad);
+    pad.position.set(0, (EXPLODE.padY + Math.sin(t * 1.5 + 1) * 0.03) * spread * (1 - fp * fp), EXPLODE.padZ * spread * (1 - easeOut(fp)));
 
+    // lid stands upright behind the deck and slides down onto the hinge. Its own opening (returned below)
+    // runs with the docking, so the screen keeps its angle and simply clicks into place.
     const fl = easeIO(seg(a, ...ASM.lid));
-    lidMount.position.set(lidHome.x, lidHome.y + 1.5 * (1 - fl), lidHome.z - 0.9 * (1 - fl));
-    lidMount.rotation.x = -0.75 * (1 - fl);
-    lidMount.visible = fl > 0.002; fadeLid(Math.min(1, fl * 1.6));
+    const click = seg(a, ASM.lid[1], ASM.lid[1] + 0.05);
+    lidMount.position.set(lidHome.x, lidHome.y + (EXPLODE.lidY + Math.sin(t * 1.2 + 2) * 0.03) * spread * (1 - fl), lidHome.z + EXPLODE.lidZ * spread * (1 - fl));
+    lidMount.rotation.x = -LID_STAND * (1 - fl) + (click > 0 && click < 1 ? Math.sin(click * Math.PI * 2) * 0.035 * (1 - click) : 0);
 
     coins.forEach((c) => {
       const u = c.userData, p = seg(a, u.delay, u.delay + 0.05);
@@ -426,91 +400,145 @@ export function buildLaptop() {
       }
     });
 
-    return easeIO(seg(a, ...ASM.open));
+    return fl;
   }
 
+  // meshes that frame the exploded view (used to fit it on screen)
+  const kitMeshes = [base, lid, padMesh, keysGroup];
   // meshes that define the finished laptop's footprint (used to fit it on screen)
   const fitMeshes = [base, lid, ...coins];
-  // ---------- screen break: cracks spread over the glass, the panel bleeds and dies, loose glass falls out ----------
-  const shardMat = new THREE.MeshPhysicalMaterial({ map: screen.tex, transparent: true, side: THREE.DoubleSide, roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, emissive: 0xffffff, emissiveMap: screen.tex, emissiveIntensity: 0.6 });
-  const shardGroup = new THREE.Group();
-  shardGroup.rotation.x = Math.PI / 2; shardGroup.position.set(0, scrCentre.y - 0.002, scrCentre.z);
-  shardGroup.visible = false;
-  lidPivot.add(shardGroup);
+  // ---------- screen break ----------
+  // One seeded fracture pattern in screen-canvas px: a crushed core at the impact, radial cracks that wander,
+  // taper and branch, a few concentric rings near the impact, and the glass chips between them.
+  // Each crack segment has a birth (0..1) from its distance, so the cracks run outwards as c grows.
+  const SW = screen.W, SH = screen.H;
   const frnd = seeded(4242);
-  const impact = new THREE.Vector2(sw * 0.08, shh * 0.06);
-  const hw = sw / 2, hh = shh / 2;
-  const corners = [[hw, hh], [-hw, hh], [-hw, -hh], [hw, -hh]].map(([x, y]) => Math.atan2(y - impact.y, x - impact.x));
-  const angles = [...corners];
-  for (let i = 0; i < 9; i++) angles.push((i / 9) * Math.PI * 2 + (frnd() - 0.5) * 0.45);
-  angles.sort((p, q) => p - q);
-  const RINGS = [0, 0.2, 0.42, 0.7, 1];
-  // fracture points: rays from the impact to the screen edge, cut by jittered rings
-  const pts = angles.map((ang) => {
-    const dx = Math.cos(ang), dy = Math.sin(ang);
-    const tx2 = dx > 0 ? (hw - impact.x) / dx : dx < 0 ? (-hw - impact.x) / dx : 1e9;
-    const ty2 = dy > 0 ? (hh - impact.y) / dy : dy < 0 ? (-hh - impact.y) / dy : 1e9;
-    const D = Math.min(tx2, ty2);
-    return RINGS.map((f, j) => {
-      const ff = j === 0 || j === RINGS.length - 1 ? f : f + (frnd() - 0.5) * 0.08;
-      return new THREE.Vector2(impact.x + dx * D * ff, impact.y + dy * D * ff);
-    });
-  });
-  const shards = [];
-  for (let k = 0; k < pts.length; k++) {
-    const a1 = pts[k], a2 = pts[(k + 1) % pts.length];
-    for (let j = 0; j < RINGS.length - 1; j++) {
-      const poly = [a1[j], a2[j], a2[j + 1], a1[j + 1]];
-      const c = poly.reduce((acc, p) => acc.add(p), new THREE.Vector2()).multiplyScalar(0.25);
-      const pos = [], uv = [];
-      poly.forEach((p) => { pos.push(p.x - c.x, p.y - c.y, 0); uv.push(p.x / sw + 0.5, p.y / shh + 0.5); });
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-      geo.setIndex([0, 1, 2, 0, 2, 3]);
-      const m = new THREE.Mesh(geo, shardMat);
-      m.position.set(c.x, c.y, 0);
-      const dir = c.clone().sub(impact); if (dir.lengthSq() < 1e-6) dir.set(0, 1); dir.normalize();
-      m.userData = { home: m.position.clone(), dir, r: frnd(), axis: new THREE.Vector3(frnd() - 0.5, frnd() - 0.5, frnd() - 0.5).normalize(), ring: j, poly };
-      shardGroup.add(m); shards.push(m);
-    }
-  }
-  // crack lines in canvas px, revealed with c (0..1): rays first, then the rings between them
-  const toPx = (p) => [(p.x / sw + 0.5) * screen.W, (0.5 - p.y / shh) * screen.H];
-  const crackLines = (c) => {
-    const lines = [];
-    pts.forEach((ray, k) => {
-      const reach = Math.min(1, c * 1.5) * (RINGS.length - 1);
-      for (let j = 0; j < RINGS.length - 1 && j < reach; j++) {
-        const f = Math.min(1, reach - j), p0 = ray[j], p1 = ray[j + 1];
-        const e = new THREE.Vector2().lerpVectors(p0, p1, f);
-        lines.push([...toPx(p0), ...toPx(e)]);
+  const ix = SW * 0.58, iy = SH * 0.44;
+  const net = { impact: [ix, iy], segs: [], chips: [] };
+  {
+    const maxD = Math.hypot(Math.max(ix, SW - ix), Math.max(iy, SH - iy));
+    const birth = (d) => Math.pow(Math.min(1, d / maxD), 1.15) * 0.95;
+    const add = (x0, y0, x1, y1, w) => {
+      const d = Math.hypot((x0 + x1) / 2 - ix, (y0 + y1) / 2 - iy);
+      net.segs.push({ x0, y0, x1, y1, d, b: birth(d), wc: w > 1.9 ? 2 : w > 1.15 ? 1 : 0, l: (frnd() * 3) | 0 });
+    };
+    const inside = (x, y) => x > -6 && x < SW + 6 && y > -6 && y < SH + 6;
+    const walk = (x, y, ang, len, w, depth, pts) => {
+      for (let run = 0; run < len && inside(x, y);) {
+        const step = 9 + frnd() * 13;
+        ang += (frnd() - 0.5) * 0.34;
+        const nx = x + Math.cos(ang) * step, ny = y + Math.sin(ang) * step, ww = w * (1 - (run / len) * 0.55);
+        add(x, y, nx, ny, ww);
+        x = nx; y = ny; run += step;
+        if (pts) pts.push([x, y]);
+        if (depth < 2 && frnd() < (depth ? 0.025 : 0.06)) {
+          walk(x, y, ang + (frnd() < 0.5 ? -1 : 1) * (0.35 + frnd() * 0.6), (50 + frnd() * 230) * (depth ? 0.5 : 1), ww * 0.6, depth + 1);
+        }
       }
-      const next = pts[(k + 1) % pts.length];
-      for (let j = 1; j < 3; j++) if (c > 0.3 + j * 0.15) lines.push([...toPx(ray[j]), ...toPx(next[j])]);
-    });
-    return lines;
-  };
-  const impactPx = toPx(impact);
-  // c: cracks spreading (0..1), s: shatter (0..1)
-  // the pieces round the impact that come loose, and the holes they leave in the panel (canvas px)
-  const loose = shards.filter((m) => m.userData.ring === 0);
-  shards.forEach((m) => { m.visible = m.userData.ring === 0; });
-  const holes = loose.map((m) => m.userData.poly.map(toPx));
-  // c: cracks spread across the glass (0..1); s: the panel dies and the loose glass falls out (0..1)
-  function breakScreen(c, s) {
-    screen.setCrack(c > 0 ? { impact: impactPx, lines: crackLines(c), dead: s, holes: s > 0.12 ? holes : [] } : null);
-    shardGroup.visible = s > 0.12 && s < 1;
-    if (!shardGroup.visible) return;
-    shardMat.opacity = 1 - seg(s, 0.7, 1);
-    loose.forEach((m) => {
-      const { home, dir, r, axis, ring } = m.userData;
-      const k = seg(s, 0.12 + ring * 0.1 + r * 0.12, 1);
-      // pops a little out of the frame, then drops under gravity, turning over
-      m.position.set(home.x + dir.x * k * 0.18, home.y + dir.y * k * 0.18 - k * k * (2.2 + r), Math.sin(Math.min(1, k * 2) * Math.PI / 2) * (0.08 + 0.12 * r) + k * 0.25);
-      m.quaternion.setFromAxisAngle(axis, k * (2 + 3 * r));
+    };
+    // radial cracks: about half run to the edge of the screen, the rest stop part-way
+    const N = 15, rays = [];
+    for (let i = 0; i < N; i++) {
+      const pts = [[ix, iy]];
+      walk(ix, iy, (i / N) * Math.PI * 2 + (frnd() - 0.5) * 0.3, frnd() < 0.55 ? 3000 : 240 + frnd() * 520, 2.8, 0, pts);
+      rays.push(pts);
+    }
+    // crushed glass: many short cracks right round the impact
+    for (let i = 0; i < 46; i++) {
+      const a = frnd() * 6.283, r0 = frnd() * 12, r1 = r0 + 6 + frnd() * 24, a1 = a + (frnd() - 0.5) * 0.6;
+      add(ix + Math.cos(a) * r0, iy + Math.sin(a) * r0, ix + Math.cos(a1) * r1, iy + Math.sin(a1) * r1, 1);
+    }
+    // concentric rings: link neighbouring rays at about the same radius with a slightly bowed, jagged crack
+    const onRay = (ray, r) => ray.find(([x, y]) => Math.hypot(x - ix, y - iy) >= r);
+    const RING = [[44, 1], [92, 0.85], [165, 0.55]];
+    const ringPts = RING.map(([r]) => rays.map((ray) => onRay(ray, r * (0.85 + frnd() * 0.3))));
+    const linked = RING.map(() => []);
+    RING.forEach(([r, chance], ri) => rays.forEach((_, k) => {
+      const p = ringPts[ri][k], q = ringPts[ri][(k + 1) % N];
+      if (!p || !q || frnd() > chance) return;
+      const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, md = Math.hypot(mx - ix, my - iy) || 1;
+      const bow = r * 0.12 + (frnd() - 0.5) * 8;
+      const m = [mx + ((mx - ix) / md) * bow, my + ((my - iy) / md) * bow];
+      const path = [p];
+      for (let j = 1; j < 6; j++) {
+        const f = j / 6, a = f < 0.5 ? p : m, b = f < 0.5 ? m : q, ff = f < 0.5 ? f * 2 : f * 2 - 1;
+        path.push([a[0] + (b[0] - a[0]) * ff + (frnd() - 0.5) * 5, a[1] + (b[1] - a[1]) * ff + (frnd() - 0.5) * 5]);
+      }
+      path.push(q);
+      for (let j = 1; j < path.length; j++) add(path[j - 1][0], path[j - 1][1], path[j][0], path[j][1], ri ? 1 : 1.5);
+      linked[ri][k] = path;
+    }));
+    // chips: the pieces enclosed by two rays and a ring; some of them come loose and fall out
+    rays.forEach((_, k) => {
+      if (linked[0][k]) net.chips.push({ poly: [[ix, iy], ...linked[0][k]], b: birth(30), a: 0.05 + frnd() * 0.2, loose: frnd() < 0.75, out: false });
+      if (linked[0][k] && linked[1][k]) {
+        net.chips.push({ poly: [...linked[0][k], ...[...linked[1][k]].reverse()], b: birth(80), a: 0.03 + frnd() * 0.14, loose: frnd() < 0.35, out: false });
+      }
     });
   }
 
-  return { group, lidPivot, screen, assemble, fitMeshes, breakScreen, setBacklight, screenMesh: scr };
+  // 3D pieces for the loose chips (glass, catching the light as they tumble), and glass dust from the impact.
+  // shardGroup's plane is the screen: x right, y up, z towards the viewer.
+  const shardMat = new THREE.MeshPhysicalMaterial({ color: 0xdfe9ee, metalness: 0.1, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, opacity: 0.7, side: THREE.DoubleSide, envMapIntensity: 1.8 });
+  const shardGroup = new THREE.Group();
+  shardGroup.rotation.x = Math.PI / 2; shardGroup.position.set(0, scrCentre.y - 0.003, scrCentre.z);
+  shardGroup.visible = false;
+  lidPivot.add(shardGroup);
+  const toLocal = ([px, py]) => new THREE.Vector2((px / SW - 0.5) * sw, (0.5 - py / SH) * shh);
+  const impact = toLocal(net.impact);
+  const shards = net.chips.filter((ch) => ch.loose).map((ch) => {
+    const pts = ch.poly.map(toLocal);
+    const c = pts.reduce((acc, p) => acc.add(p), new THREE.Vector2()).multiplyScalar(1 / pts.length);
+    const shape = new THREE.Shape(pts.map((p) => p.clone().sub(c)));
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(shape), shardMat);
+    const dir = c.clone().sub(impact); if (dir.lengthSq() < 1e-6) dir.set(0, 1); dir.normalize();
+    m.userData = { chip: ch, home: c, dir, r: frnd(), axis: new THREE.Vector3(frnd() - 0.5, frnd() - 0.5, frnd() - 0.5).normalize() };
+    m.visible = false;
+    shardGroup.add(m);
+    return m;
+  });
+  const DUST = 160;
+  const dustPos = new Float32Array(DUST * 3), dustVel = [];
+  for (let i = 0; i < DUST; i++) {
+    const a = frnd() * 6.283, sp = 0.15 + frnd() * 0.75;
+    dustVel.push([Math.cos(a) * sp, Math.sin(a) * sp, 0.4 + frnd() * 1.6, 0.6 + frnd() * 0.8]);
+  }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+  const dustMat = new THREE.PointsMaterial({ color: 0xf4fbff, size: 0.016, transparent: true, opacity: 1, depthWrite: false });
+  const dust = new THREE.Points(dustGeo, dustMat);
+  dust.frustumCulled = false;
+  shardGroup.add(dust);
+
+  // c: cracks run across the glass (0..1); s: the panel bleeds and dies while the loose chips fall out (0..1)
+  function breakScreen(c, s) {
+    screen.setCrack(c > 0 ? { net, c, dead: s } : null);
+    shardGroup.visible = c > 0 && (c < 1 || s < 1);
+    if (!shardGroup.visible) return;
+    // dust bursts out of the impact towards the viewer and falls away
+    const q = seg(c, 0, 0.75);
+    dust.visible = q > 0 && q < 1;
+    if (dust.visible) {
+      dustVel.forEach(([vx, vy, vz, g], i) => {
+        dustPos[i * 3] = impact.x + vx * q * 0.5;
+        dustPos[i * 3 + 1] = impact.y + vy * q * 0.5 - q * q * g * 1.4;
+        dustPos[i * 3 + 2] = vz * q * 0.6;
+      });
+      dustGeo.attributes.position.needsUpdate = true;
+      dustMat.opacity = 1 - q * q;
+    }
+    // loose chips: shift out of the frame, then drop under gravity, turning over
+    shards.forEach((m) => {
+      const { chip, home, dir, r, axis } = m.userData;
+      const k = seg(s, 0.08 + r * 0.3, 0.7 + r * 0.3);
+      chip.out = k > 0;
+      m.visible = k > 0 && k < 1;
+      if (!m.visible) return;
+      const pop = Math.sin(Math.min(1, k * 3) * Math.PI / 2);
+      m.position.set(home.x + dir.x * k * 0.12, home.y + dir.y * k * 0.12 - k * k * (1.8 + r), pop * (0.04 + 0.06 * r) + k * 0.3);
+      m.quaternion.setFromAxisAngle(axis, k * (2.5 + 4 * r));
+    });
+  }
+
+  return { group, lidPivot, screen, assemble, fitMeshes, kitMeshes, breakScreen, setBacklight, screenMesh: scr };
 }

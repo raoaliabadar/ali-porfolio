@@ -1,5 +1,10 @@
 # Changes
 
+## 2026-12-03 (3): hero build and screen break
+- Hero: the laptop now starts as an exploded view (deck, floating keyboard, trackpad, upright lid) and closes up in order as you scroll: deck rises, keys drop in a sweep with a key-press dip, trackpad slides in, lid slides onto the hinge, then the screen boots. The exploded view is fitted into the hero (`fitKit`).
+- The hero exit pose keeps a natural tilt instead of turning edge-on.
+- Screen break redone: a seeded fracture pattern with a crushed core, wandering tapered radial cracks with branches, rings round the impact and glass chips that catch the light; the LCD bleeds along the cracks with a faint rainbow fringe, the picture tears, columns stick, the backlight dies with the cracks still visible; loose chips fall as glass and dust bursts from the impact.
+
 ## 2026-12-03 (2): fixed nav, coin motion, laptop finish, new boot screen
 - **Nav:** no longer hides when you scroll down; it stays at the top. Once the page scrolls it sits on a frosted white bar (dark green over the contact block), so text never runs under it.
 - **Coins:** turn over like tossed coins as they fall, land with a small bounce and wobble, and afterwards the top coin of each stack flips up and lands again now and then, one stack at a time, with a soft gold glint.
