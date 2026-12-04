@@ -134,15 +134,15 @@ function layoutPoses() {
   const nav = 74;
   if (!mob) {
     // hero: centred between the nav and the headline / intro text
-    const h1 = rel(hero.querySelector('h1'), hero), side = rel(hero.querySelector('.hero-side'), hero);
-    const bottom = Math.min(h1.top, side.top) - 28;
+    const kn = rel(hero.querySelector('.kname'), hero), side = rel(hero.querySelector('.hero-side'), hero);
+    const bottom = Math.min(kn.top, side.top) - 28;
     const w = Math.min(vw * 0.5, 760);
     const heroBand = { x0: vw / 2 - w / 2, x1: vw / 2 + w / 2, y0: nav + 16, y1: bottom };
     fitLaptop(P.hero, heroBand, false, 1.35);
     // steps: right of the list, fully on screen
     const list = rel(steps.querySelector('.steps-list'), steps);
     fitLaptop(P.steps, { x0: list.right + 40, x1: vw - vw * 0.04, y0: nav + 20, y1: vh - 40 }, false, 1.3);
-    fitKit(heroBand, false, P.hero.ds * 1.6);
+    fitKit({ x0: kn.left, x1: kn.right, y0: kn.top, y1: kn.bottom }, false, 9);
     P.up.x = P.steps.x; P.up.ds = P.hero.ds;
     Object.assign(P.enter, P.up);
     layoutCrack(vw, vh, false);
@@ -152,7 +152,8 @@ function layoutPoses() {
     fitLaptop(P.hero, heroBand, true, 0.75);
     const list = rel(steps.querySelector('.steps-list'), steps);
     fitLaptop(P.steps, { x0: vw * 0.04, x1: vw * 0.96, y0: list.bottom + 28, y1: vh - 18 }, true, 0.7);
-    fitKit(heroBand, true, P.hero.ms * 1.6);
+    const knm = rel(hero.querySelector('.kname'), hero);
+    fitKit({ x0: knm.left, x1: knm.right, y0: knm.top, y1: knm.bottom }, true, 9);
     P.up.ms = P.hero.ms;
     // phones: slide in from the left at the laptop's own height, never across text
     const wppS = (2 * Math.tan((FOV * Math.PI) / 360) * (10 - P.steps.z)) / vh;

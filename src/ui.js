@@ -25,7 +25,6 @@ export function initUI({ onReady, pressKey, setMode }) {
         .to('#loader', { clipPath: 'inset(0 0 100% 0)', duration: 1, ease: 'power4.inOut' }, '-=0.1')
         .add(() => { document.getElementById('loader').remove(); lenis.start(); });
       onReady();
-      gsap.from('.hero h1 .mask > span', { yPercent: 105, duration: 1.3, stagger: 0.1, ease: 'power4.out', delay: 0.55 });
       gsap.from('.hero .reveal', { y: 30, opacity: 0, duration: 1, stagger: 0.1, ease: 'power3.out', delay: 0.9 });
       gsap.from('.nav > *', { y: -24, opacity: 0, duration: 0.9, stagger: 0.08, delay: 0.8, ease: 'power3.out', clearProps: 'transform' });
     },

@@ -65,7 +65,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
 @keyframes pulse{50%{box-shadow:0 0 0 8px rgba(47,191,113,.05)}}
 .hero-row{display:flex;align-items:flex-end;justify-content:space-between;gap:40px}
 .hero h1{font-size:clamp(58px,9.4vw,164px);line-height:.88;font-weight:600}
-.hero h1 em{font-style:normal;color:var(--orange)}
+.kname{width:min(48vw,720px);aspect-ratio:34/7}/* the name spelled in 3D keys is fitted into this box */
 .hero-side{max-width:330px;padding-bottom:12px}
 .hero-side p{font:500 17px/1.5 var(--body);color:var(--ink2);margin-bottom:22px}
 .hero-side b{color:var(--ink)}
@@ -193,6 +193,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
   .sec-head{flex-direction:column;align-items:flex-start}
   .skill-grid{grid-template-columns:1fr 1fr}
   .hero .badge{position:static;align-self:flex-start;margin-bottom:18px}
+  .kname{width:100%}
   .work{justify-content:flex-start;padding-top:84px}.work .sec-head{margin-bottom:3vh}
   .pcard{width:78vw;height:46vh;padding:22px}.pcard .viz{width:80%;opacity:.35}
   .calc{align-items:flex-start;padding-top:14vh}.calc-text{width:100%}
@@ -242,7 +243,8 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
   <section class="hero wrap" id="hero">
     <div class="badge reveal"><i></i>Open to new opportunities</div>
     <div class="hero-row">
-      <h1><span class="mask"><span>Rao Ali</span></span><span class="mask"><span><em>Badar.</em></span></span></h1>
+      <h1 class="sr-only">Rao Ali Badar</h1>
+      <div class="kname" aria-hidden="true"></div>
       <div class="hero-side reveal">
         <p>Accounting &amp; Finance graduate from Pakistan. I keep <b>the numbers accurate and the records organised</b>: bank reconciliations, the general ledger, invoices and payments.</p>
         <a class="btn" href="#contact" data-goto="#contact">Contact details</a>

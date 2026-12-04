@@ -1,5 +1,8 @@
 # Changes
 
+## 2026-12-04 (2): one name in the hero
+- The big text headline "Rao Ali Badar." is no longer drawn; the name spelled in keyboard keys sits in its place (`.kname` box). The `h1` stays for screen readers and search.
+
 ## 2026-12-04: name in keys
 - Hero opens with the keyboard keys spelling "Rao Ali": on load they tumble in and lock into the letters; on scroll each key flies off its letter into its slot on the keyboard while the deck, trackpad and lid build round them. The upright lid at the start (it read as a second laptop) is gone; the lid now comes in late and clicks onto the hinge.
 
