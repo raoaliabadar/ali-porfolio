@@ -96,7 +96,82 @@ export function createScreen() {
     return out.length ? out : [''];
   }
 
-  const draw = drawBase;
+  // ---------- portal: the next section (Toolkit) opens inside the screen as the view dives in ----------
+  // p (0..1, scroll-driven): a cream page opens from the centre over the dashboard, then its heading, the
+  // skills line and the four cards rise in. Same copy as the HTML #skills section, so the page carries on.
+  // On phones only a tall strip in the middle of the screen is in view, so the page is laid out in that column.
+  let portal = 0, narrow = false;
+  const setPortal = (v, phone = false) => { portal = v; narrow = phone; };
+  const CREAM = '#f4ecdc';
+  const SKILLS = 'Bank reconciliation  •  General ledger  •  Financial statement analysis  •  Cash flow management  •  Inventory accounting  •  Expense reports  •  ';
+  const INTRO = 'The accounting skills on my CV, and the software I use at work, grouped by what it is for.';
+  const CARDS = [
+    ['3', 'CRM', 'HubSpot, Zoho CRM, GoHighLevel'], ['3', 'Billing & payments', 'Stripe, HoneyBook, Dubsado'],
+    ['5', 'Projects & support', 'Jira, Confluence, Trello, Intercom, Slack'], ['5', 'Records & data', 'Microsoft Excel (advanced), Google Workspace, Baserow, Retool, Auth0'],
+  ];
+  // wide: four cards in a row (like the desktop page); narrow: a 330px column with a 2 × 2 grid (like the phone page)
+  // (kept inside the part of the screen still in view once it covers the window, below the nav)
+  const WIDE = {
+    head: [110, 252, 120], intro: [800, 190, 360, 19, 28], band: [268, 358, 336, 66],
+    card: (i) => { const cw = (W - 220 - 66) / 4; return [110 + i * (cw + 22), 396, cw, 222]; },
+    cardType: { r: 24, pad: 24, n: [56, 74], tools: 22, title: [20, 118], list: [15, 150, 22] },
+  };
+  const NX = W / 2 - 165;
+  const NARROW = {
+    head: [NX, 160, 64], intro: [NX, 196, 330, 15, 22], band: [292, 352, 336, 40],
+    card: (i) => [NX + (i % 2) * 171, 380 + Math.floor(i / 2) * 186, 159, 172],
+    cardType: { r: 18, pad: 14, n: [42, 52], tools: 16, title: [14, 86], list: [12, 108, 17] },
+  };
+  function drawPortal(p, time) {
+    const L = narrow ? NARROW : WIDE;
+    // the opening: a rounded window growing from the centre, with a soft shadow round its edge
+    const o = ease(p / 0.45);
+    const w = 40 + (W + 80) * o, h = 26 + (H + 80) * o, x = (W - w) / 2, y = (H - h) / 2;
+    g.save();
+    g.fillStyle = `rgba(30,22,12,${0.28 * (1 - o)})`; g.fillRect(0, 0, W, H); // the dashboard dims behind it
+    g.shadowColor = 'rgba(40,30,16,0.35)'; g.shadowBlur = 60 * (1 - o) + 4;
+    g.fillStyle = CREAM; rr(g, x, y, w, h, 40 * (1 - o) + 4); g.fill();
+    g.restore();
+    g.save(); rr(g, x, y, w, h, 40 * (1 - o) + 4); g.clip();
+    const rise = (a, b) => { const k = ease((p - a) / (b - a)); return [k, (1 - k) * 46]; };
+    g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    // heading and intro line
+    let [k, dy] = rise(0.3, 0.6);
+    g.globalAlpha = k; g.fillStyle = C.ink; g.font = `600 ${L.head[2]}px ${SERIF}`;
+    g.fillText('Toolkit.', L.head[0], L.head[1] + dy);
+    const [ix, iy, iw, isz, ilh] = L.intro;
+    g.font = `500 ${isz}px ${SANS}`; g.fillStyle = '#4a443b';
+    wrap(INTRO, iw).forEach((ln, i) => g.fillText(ln, ix, iy + i * ilh + dy));
+    // the skills line, sliding like the marquee on the page
+    [k, dy] = rise(0.42, 0.72);
+    const [b0, b1, by, bsz] = L.band;
+    g.globalAlpha = k; g.strokeStyle = 'rgba(29,26,22,0.12)'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(0, b0); g.lineTo(W, b0); g.moveTo(0, b1); g.lineTo(W, b1); g.stroke();
+    g.font = `600 ${bsz}px ${SERIF}`; g.fillStyle = C.ink;
+    const sw = g.measureText(SKILLS).width, sx = -((time * bsz) % sw);
+    g.fillText(SKILLS + SKILLS, sx, by + dy);
+    // the four cards
+    const T = L.cardType;
+    CARDS.forEach(([n, title, tools], i) => {
+      [k, dy] = rise(0.52 + i * 0.07, 0.8 + i * 0.05);
+      const [cx, cy0, cw, ch] = L.card(i), cy = cy0 + dy * 1.6, dark = i === 3;
+      g.globalAlpha = k;
+      g.save(); g.shadowColor = 'rgba(40,30,16,0.18)'; g.shadowBlur = 30; g.shadowOffsetY = 14;
+      g.fillStyle = dark ? '#1d1a16' : '#ffffff'; rr(g, cx, cy, cw, ch, T.r); g.fill(); g.restore();
+      g.fillStyle = dark ? '#ffffff' : C.ink; g.font = `600 ${T.n[0]}px ${SERIF}`; g.fillText(n, cx + T.pad, cy + T.n[1]);
+      const nw = g.measureText(n).width;
+      g.font = `500 ${T.tools}px ${SANS}`; g.fillStyle = dark ? '#d6d0c8' : C.mut; g.fillText('tools', cx + T.pad + nw + 8, cy + T.n[1] - 2);
+      g.font = `700 ${T.title[0]}px ${SANS}`; g.fillStyle = dark ? '#ffffff' : C.ink; g.fillText(title, cx + T.pad, cy + T.title[1]);
+      g.font = `500 ${T.list[0]}px ${SANS}`; g.fillStyle = dark ? '#d6d0c8' : '#4a443b';
+      wrap(tools, cw - T.pad * 2).forEach((ln, j) => g.fillText(ln, cx + T.pad, cy + T.list[1] + j * T.list[2]));
+    });
+    g.restore();
+    g.globalAlpha = 1;
+  }
+  function draw(time, power, bootT, mode, modeT) {
+    drawBase(time, power, bootT, mode, modeT);
+    if (portal > 0 && power) { drawPortal(portal, time); tex.needsUpdate = true; }
+  }
   // ---------- boot screen: deep espresso, the monogram draws itself, the name rises letter by letter ----------
   const BOOT_END = 3.3, BOOT_OUT = 0.6;
   const NAME = 'Rao Ali Badar';
@@ -433,7 +508,7 @@ export function createScreen() {
       g.globalAlpha = 1;
     }
   }
-  return { tex, draw, W, H };
+  return { tex, draw, setPortal, W, H };
 }
 
 // ---------- chart cards for glass panels ----------

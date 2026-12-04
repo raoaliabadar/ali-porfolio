@@ -1,5 +1,8 @@
 # Changes
 
+## 2026-12-05 (2): the next page comes out of the laptop
+- As the view dives into the laptop screen, the Toolkit section opens inside it: a cream page grows from the centre over the dashboard and the heading, skills line and four cards build in (phones get a column layout). The screen then fills the window and the real Toolkit section slides up over it, so it reads as one page coming out of the laptop. The cream veil is gone.
+
 ## 2026-12-05: screen dive and cream theme
 - The screen break at the end of "What I do" is gone (cracks, ink, glass pieces and dust removed). Instead the laptop comes to the centre, the view pushes in until the screen fills the window, then dives through it; a cream veil rises, the laptop is hidden and the page carries on into the cream Toolkit section.
 - Colour theme: green replaced with cream and white across the page (contact block, loader, Toolkit section, icon squares, work cards, progress line), the laptop screen, boot screen, keyboard glow, name-key highlight and the calculator's "=" key. Small marks and large headline words use a deep cream / caramel so they stay readable on white.

@@ -127,7 +127,8 @@ function layoutDive(vw, vh, mob) {
   // push in until the screen is most of the window, with the laptop's frame still in view
   fitScreen(P.screenFill, mob ? { x0: vw * 0.04, x1: vw * 0.96, y0: vh * 0.18, y1: vh * 0.7 } : { x0: vw * 0.17, x1: vw * 0.83, y0: vh * 0.12, y1: vh * 0.78 }, mob, 60);
   // through the glass: the screen covers the window with room to spare
-  fitScreen(P.dive, { x0: -vw * 0.08, x1: vw * 1.08, y0: -vh * 0.08, y1: vh * 1.08 }, mob, 200, true);
+  const os = mob ? 0.05 : 0.02;
+  fitScreen(P.dive, { x0: -vw * os, x1: vw * (1 + os), y0: -vh * os, y1: vh * (1 + os) }, mob, 200, true);
 }
 const rel = (el, sec) => { const a = el.getBoundingClientRect(), b = sec.getBoundingClientRect(); return { top: a.top - b.top, bottom: a.bottom - b.top, left: a.left, right: a.right }; };
 function layoutPoses() {
@@ -305,8 +306,8 @@ window.addEventListener('resize', () => {
 // assembly progress follows the pins; smoothed here, and snapped on the first frame so a refresh mid-page is correct
 const asm = { v: -1 }, dive = { v: -1 };
 const W = {};
-let zoomAmt = 0, veilOpacity = '0';
-const veil = document.querySelector('.veil');
+let zoomAmt = 0;
+const skillsSec = document.getElementById('skills');
 const V = {};
 const VK = ['x', 'y', 'z', 'rx', 'ry', 'rz', 'ds', 'mx', 'my', 'ms'];
 const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
@@ -345,7 +346,8 @@ function tick() {
   }
   const e = ease(Math.min(1, asm.v / 0.9));
   VK.forEach((k) => { V[k] = P.kit[k] + (lp[k] - P.kit[k]) * e; });
-  lapPivot.visible = dive.v < 0.8; // gone under the cream veil, so the next section starts on a clean page
+  // after the dive the screen (showing the Toolkit) fills the window until the real Toolkit section has slid up over it
+  lapPivot.visible = !(dive.v >= 1 && skillsSec.getBoundingClientRect().top <= 0);
   apply(lapPivot, V, mob, (Math.sin(t * 1.1) * 0.04 - intro.v * 0.8) * (1 - zoomAmt));
   lapPivot.rotation.y += (mouse.sx * 0.2 + intro.v * 0.3) * (1 - zoomAmt);
   lapPivot.rotation.x += mouse.sy * 0.1 * (1 - zoomAmt);
@@ -353,9 +355,8 @@ function tick() {
   lapPivot.rotation.y += mouse.sx * 0.35 * (1 - e); lapPivot.rotation.x += mouse.sy * 0.3 * (1 - e);
   laptop.lidPivot.rotation.x = -lp.lid * 1.88 * open;
   lapPivot.updateMatrixWorld(true);
-  // the cream veil: rises while the screen covers the window, then clears to show the page under it
-  const vo = (ease(seg(dive.v, 0.6, 0.78)) * (1 - ease(seg(dive.v, 0.86, 1)))).toFixed(3);
-  if (vo !== veilOpacity) { veil.style.opacity = vo; veilOpacity = vo; }
+  // inside the screen the next section (Toolkit) opens and builds itself while the view dives in
+  laptop.screen.setPortal(seg(dive.v, 0.3, 0.72), mob);
   // the screen powers on (and boots) once the lid is mostly open; skip drawing while off screen
   const on = open > 0.97 && intro.v < 0.6;
   if (on && !powered) bootAt = heroPin.progress < 1 ? t : t - 9; // the boot screen only plays in the hero
