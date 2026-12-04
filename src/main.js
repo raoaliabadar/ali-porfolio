@@ -24,9 +24,9 @@ const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
 scene.environmentIntensity = 0.9;
-scene.add(new THREE.HemisphereLight(0xffffff, 0xdfe6e2, 0.75));
+scene.add(new THREE.HemisphereLight(0xffffff, 0xe9e1d3, 0.75));
 const key = new THREE.DirectionalLight(0xffffff, 1.8); key.position.set(-4, 8, 8); scene.add(key);
-const rim = new THREE.DirectionalLight(0xeaf2ee, 0.8); rim.position.set(6, 2, -4); scene.add(rim);
+const rim = new THREE.DirectionalLight(0xf3ece0, 0.8); rim.position.set(6, 2, -4); scene.add(rim);
 
 const FOV = 32;
 const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 0.1, 100);
@@ -53,9 +53,11 @@ const P = {
   // where the laptop comes in from for the steps section (set in layoutPoses: from above on desktop, from the side on phones)
   enter: { x: 2.2, y: 6.5, z: -2, rx: -0.3, ry: -1.2, rz: 0.2, lid: 0.9, ds: 1, mx: -4.6, my: -2.2, ms: 0.55 },
   steps: { x: 1.95, y: -0.7, z: 0.9, rx: 0.3, ry: -0.42, rz: 0, lid: 1, ds: 1, mx: 0, my: -2.2, ms: 0.55 },
-  // end of the steps pin: laptop faces the viewer, then the view pushes in until its screen is the whole window
-  crack: { x: 0, y: 0, z: 0, rx: 0.16, ry: 0, rz: 0, lid: 0.92, ds: 1, mx: 0, my: 0, ms: 0.5 },
-  crackZoom: { x: 0, y: 0, z: 0, rx: 0.16, ry: 0, rz: 0, lid: 0.92, ds: 2, mx: 0, my: 0, ms: 1 },
+  // end of the steps pin: laptop faces the viewer, the view pushes in until its screen fills most of the window,
+  // then dives through it (the screen covers the whole window)
+  focus: { x: 0, y: 0, z: 0, rx: 0.16, ry: 0, rz: 0, lid: 0.92, ds: 1, mx: 0, my: 0, ms: 0.5 },
+  screenFill: { x: 0, y: 0, z: 0, rx: 0.16, ry: 0, rz: 0, lid: 0.92, ds: 2, mx: 0, my: 0, ms: 1 },
+  dive: { x: 0, y: 0, z: 0, rx: 0.16, ry: 0, rz: 0, lid: 0.92, ds: 3, mx: 0, my: 0, ms: 2 },
   cBelow: { x: 2.4, y: -6.5, z: 1, rx: 1.6, ry: -0.8, rz: 0.3, ds: 1, mx: 0, my: -6.5, ms: 0.7 },
   cOn: { x: 2.2, y: -0.15, z: 1.2, rx: 1.15, ry: -0.28, rz: 0.08, ds: 1, mx: 0, my: -1.25, ms: 0.66 },
   cAbove: { x: 2.4, y: 6.5, z: 0, rx: 0.4, ry: 0.6, rz: -0.2, ds: 1, mx: 0, my: 6.5, ms: 0.7 },
@@ -120,10 +122,12 @@ function fitKit(band, mob, maxScale) {
   laptop.lidPivot.rotation.x = 0;
   fitPose(lapPivot, laptop.kitMeshes, P.kit, band, mob, maxScale);
 }
-function layoutCrack(vw, vh, mob) {
-  fitLaptop(P.crack, { x0: vw * (mob ? 0.06 : 0.22), x1: vw * (mob ? 0.94 : 0.78), y0: vh * 0.2, y1: vh * 0.8 }, mob, mob ? 0.8 : 1.4);
+function layoutDive(vw, vh, mob) {
+  fitLaptop(P.focus, { x0: vw * (mob ? 0.06 : 0.22), x1: vw * (mob ? 0.94 : 0.78), y0: vh * 0.2, y1: vh * 0.8 }, mob, mob ? 0.8 : 1.4);
   // push in until the screen is most of the window, with the laptop's frame still in view
-  fitScreen(P.crackZoom, mob ? { x0: vw * 0.04, x1: vw * 0.96, y0: vh * 0.18, y1: vh * 0.7 } : { x0: vw * 0.17, x1: vw * 0.83, y0: vh * 0.12, y1: vh * 0.78 }, mob, 60);
+  fitScreen(P.screenFill, mob ? { x0: vw * 0.04, x1: vw * 0.96, y0: vh * 0.18, y1: vh * 0.7 } : { x0: vw * 0.17, x1: vw * 0.83, y0: vh * 0.12, y1: vh * 0.78 }, mob, 60);
+  // through the glass: the screen covers the window with room to spare
+  fitScreen(P.dive, { x0: -vw * 0.08, x1: vw * 1.08, y0: -vh * 0.08, y1: vh * 1.08 }, mob, 200, true);
 }
 const rel = (el, sec) => { const a = el.getBoundingClientRect(), b = sec.getBoundingClientRect(); return { top: a.top - b.top, bottom: a.bottom - b.top, left: a.left, right: a.right }; };
 function layoutPoses() {
@@ -135,7 +139,7 @@ function layoutPoses() {
   if (!mob) {
     // hero: centred between the nav and the headline / intro text
     const kn = rel(hero.querySelector('.kname'), hero), side = rel(hero.querySelector('.hero-side'), hero);
-    const bottom = Math.min(kn.top, side.top) - 28;
+    const bottom = side.top - 28;
     const w = Math.min(vw * 0.5, 760);
     const heroBand = { x0: vw / 2 - w / 2, x1: vw / 2 + w / 2, y0: nav + 16, y1: bottom };
     fitLaptop(P.hero, heroBand, false, 1.35);
@@ -145,7 +149,7 @@ function layoutPoses() {
     fitKit({ x0: kn.left, x1: kn.right, y0: kn.top, y1: kn.bottom }, false, 9);
     P.up.x = P.steps.x; P.up.ds = P.hero.ds;
     Object.assign(P.enter, P.up);
-    layoutCrack(vw, vh, false);
+    layoutDive(vw, vh, false);
   } else {
     const badge = rel(hero.querySelector('.badge'), hero);
     const heroBand = { x0: vw * 0.05, x1: vw * 0.95, y0: 66, y1: badge.top - 18 };
@@ -163,7 +167,7 @@ function layoutPoses() {
     const ctext = rel(calcSec.querySelector('.calc-text'), calcSec);
     fitPose(calcPivot, [calc3d.inner.children[0]], P.cOn, { x0: vw * 0.1, x1: vw * 0.9, y0: ctext.bottom + 30, y1: vh - 24 }, true, 0.7);
     Object.assign(P.cAbove, { mx: 4.6, my: P.cOn.my, ms: P.cOn.ms });
-    layoutCrack(vw, vh, true);
+    layoutDive(vw, vh, true);
   }
 }
 
@@ -237,13 +241,19 @@ function setHover(e) {
   document.body.classList.toggle('hover-key', !!e);
   if (e) gsap.to(e.mat, { emissiveIntensity: 0.25, duration: 0.2 });
 }
+// pointer over the page (NDC), for the name spelled in keys; off when it leaves the window
+const namePtr = new THREE.Vector2();
+let namePtrOn = false;
+document.addEventListener('pointerleave', () => { namePtrOn = false; });
 window.addEventListener('pointermove', (e) => {
+  namePtr.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1); namePtrOn = true;
   mouse.x = e.clientX / window.innerWidth - 0.5; mouse.y = e.clientY / window.innerHeight - 0.5;
   setHover(isUI(e.target) ? null : pick(e));
 });
 window.addEventListener('pointerdown', (e) => { if (!isUI(e.target)) { const en = pick(e); if (en) pressKey(en.key); } });
 const keyMap = { '/': '÷', '*': '×', x: '×', '-': '−', '+': '+', Enter: '=', '=': '=', Escape: 'C', c: 'C', '%': '%', '.': '.', Backspace: 'DEL' };
 window.addEventListener('keydown', (e) => {
+  if (asm.v < 0.04 && e.key.length === 1) laptop.pokeKey(e.key.toUpperCase()); // the name: that letter's key pops out
   if (!calcVisible()) return;
   const k = /^[0-9]$/.test(e.key) ? e.key : keyMap[e.key];
   if (!k) return;
@@ -293,11 +303,10 @@ window.addEventListener('resize', () => {
 
 // ---------------- loop ----------------
 // assembly progress follows the pins; smoothed here, and snapped on the first frame so a refresh mid-page is correct
-const asm = { v: -1 }, crk = { v: -1 };
+const asm = { v: -1 }, dive = { v: -1 };
 const W = {};
-let zoomAmt = 0, flashOpacity = '0';
-const shake = new THREE.Vector2();
-const flash = document.querySelector('.flash');
+let zoomAmt = 0, veilOpacity = '0';
+const veil = document.querySelector('.veil');
 const V = {};
 const VK = ['x', 'y', 'z', 'rx', 'ry', 'rz', 'ds', 'mx', 'my', 'ms'];
 const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
@@ -314,48 +323,45 @@ function tick() {
   mouse.sx += (mouse.x - mouse.sx) * 0.06; mouse.sy += (mouse.y - mouse.sy) * 0.06;
 
   const calm = 1 - zoomAmt; // no mouse parallax while the laptop screen fills the window
-  camera.position.set(mouse.sx * 0.5 * calm + shake.x, -mouse.sy * 0.35 * calm + shake.y, 10);
+  camera.position.set(mouse.sx * 0.5 * calm, -mouse.sy * 0.35 * calm, 10);
   camera.lookAt(0, 0, 0);
 
   // laptop: keys spell the name, then build the laptop, then gentle float + mouse tilt + intro rise
   follow(asm, heroPin.progress, dt);
+  if (namePtrOn && asm.v < 0.3) { raycaster.setFromCamera(namePtr, camera); laptop.setPointer(raycaster.ray); } else laptop.setPointer(null);
   const open = laptop.assemble(asm.v, t, intro.v);
   let lp = heroOut.scrollTrigger.progress > 0 ? L : P.hero; // until the hero leaves, use the live fitted pose
-  // end of the steps pin: move to the centre, push into the screen, then drop away once it has shattered
+  // end of the steps pin: the laptop moves to the centre, the view pushes in until the screen fills the window,
+  // then dives through it: the screen covers everything and fades to cream, which becomes the next page
   // (driven from the pin's progress: start/end offsets inside a pinned trigger get shifted by the pin)
-  follow(crk, seg(stepsPin.progress, 0.55, 1), dt);
+  follow(dive, seg(stepsPin.progress, 0.55, 1), dt);
   zoomAmt = 0;
-  if (crk.v > 0) {
-    const mt = ease(seg(crk.v, 0.03, 0.2)), zt = ease(seg(crk.v, 0.18, 0.4));
-    VK.forEach((k) => { W[k] = lp[k] + (P.crack[k] - lp[k]) * mt + (P.crackZoom[k] - P.crack[k]) * zt; });
-    zoomAmt = zt;
-    W.lid = lp.lid + (P.crack.lid - lp.lid) * mt;
+  if (dive.v > 0) {
+    const mt = ease(seg(dive.v, 0.03, 0.2)), zt = ease(seg(dive.v, 0.16, 0.42)), dz = ease(seg(dive.v, 0.42, 0.74));
+    VK.forEach((k) => { W[k] = lp[k] + (P.focus[k] - lp[k]) * mt + (P.screenFill[k] - P.focus[k]) * zt + (P.dive[k] - P.screenFill[k]) * dz; });
+    zoomAmt = Math.max(zt, dz);
+    W.lid = lp.lid + (P.focus.lid - lp.lid) * mt;
     lp = W;
   }
   const e = ease(Math.min(1, asm.v / 0.9));
   VK.forEach((k) => { V[k] = P.kit[k] + (lp[k] - P.kit[k]) * e; });
-  const drop = ease(seg(crk.v, 0.8, 1));
-  apply(lapPivot, V, mob, (Math.sin(t * 1.1) * 0.04 - intro.v * 0.8) * (1 - zoomAmt) - drop * 9);
-  lapPivot.rotation.x += drop * 0.5;
+  lapPivot.visible = dive.v < 0.8; // gone under the cream veil, so the next section starts on a clean page
+  apply(lapPivot, V, mob, (Math.sin(t * 1.1) * 0.04 - intro.v * 0.8) * (1 - zoomAmt));
   lapPivot.rotation.y += (mouse.sx * 0.2 + intro.v * 0.3) * (1 - zoomAmt);
   lapPivot.rotation.x += mouse.sy * 0.1 * (1 - zoomAmt);
+  // the name tilts further with the mouse, so the depth of the key blocks shows
+  lapPivot.rotation.y += mouse.sx * 0.35 * (1 - e); lapPivot.rotation.x += mouse.sy * 0.3 * (1 - e);
   laptop.lidPivot.rotation.x = -lp.lid * 1.88 * open;
   lapPivot.updateMatrixWorld(true);
-  // screen break: cracks spread over the glass, then the panel bleeds, flickers and dies while loose glass falls out
-  const crackAmt = seg(crk.v, 0.42, 0.56), shatter = seg(crk.v, 0.56, 0.84);
-  laptop.breakScreen(crackAmt, shatter);
-  // impact: a faint flash and a short shake as the glass gives way
-  const hit = crackAmt > 0 ? (crackAmt < 0.05 ? crackAmt / 0.05 : 1 - seg(crackAmt, 0.05, 0.35)) : 0;
-  const fo = (0.18 * hit).toFixed(3);
-  if (fo !== flashOpacity) { flash.style.opacity = fo; flashOpacity = fo; }
-  const amp = 0.05 * hit;
-  shake.set((Math.random() - 0.5) * amp, (Math.random() - 0.5) * amp);
+  // the cream veil: rises while the screen covers the window, then clears to show the page under it
+  const vo = (ease(seg(dive.v, 0.6, 0.78)) * (1 - ease(seg(dive.v, 0.86, 1)))).toFixed(3);
+  if (vo !== veilOpacity) { veil.style.opacity = vo; veilOpacity = vo; }
   // the screen powers on (and boots) once the lid is mostly open; skip drawing while off screen
   const on = open > 0.97 && intro.v < 0.6;
   if (on && !powered) bootAt = heroPin.progress < 1 ? t : t - 9; // the boot screen only plays in the hero
   powered = on;
-  laptop.setBacklight(on ? Math.min(1, Math.max(0, (t - bootAt - 0.4) / 1.2)) * (1 - seg(crk.v, 0.5, 0.7)) : 0);
-  const lapOnScreen = Math.abs(mob ? V.my : V.y) < 9;
+  laptop.setBacklight(on ? Math.min(1, Math.max(0, (t - bootAt - 0.4) / 1.2)) : 0);
+  const lapOnScreen = lapPivot.visible && Math.abs(mob ? V.my : V.y) < 9;
   if ((open > 0.02 || on !== screenLit) && lapOnScreen && t - lastScreen > 1 / 30) {
     screenLit = on;
     laptop.screen.draw(t, on, t - bootAt, screenMode, t - modeStart);
@@ -384,4 +390,4 @@ function tick() {
   requestAnimationFrame(tick);
 }
 tick();
-window.__portfolio = { L, C, P, asm, cAsm, crk, calc, pins: { hero: heroPin, steps: stepsPin, calc: calcPin } };
+window.__portfolio = { L, C, P, asm, cAsm, dive, calc, pins: { hero: heroPin, steps: stepsPin, calc: calcPin } };

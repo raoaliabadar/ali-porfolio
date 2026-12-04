@@ -14,7 +14,7 @@ export function aoBlob(w, d, opacity = 0.35) {
   if (!blobTex) {
     const [c, g] = makeCanvas(256, 256);
     const rg = g.createRadialGradient(128, 128, 10, 128, 128, 128);
-    rg.addColorStop(0, 'rgba(20,35,28,0.9)'); rg.addColorStop(0.55, 'rgba(20,35,28,0.35)'); rg.addColorStop(1, 'rgba(20,35,28,0)');
+    rg.addColorStop(0, 'rgba(35,28,20,0.9)'); rg.addColorStop(0.55, 'rgba(35,28,20,0.35)'); rg.addColorStop(1, 'rgba(35,28,20,0)');
     g.fillStyle = rg; g.fillRect(0, 0, 256, 256);
     blobTex = canvasTex(c);
   }
@@ -81,7 +81,7 @@ export function buildCalculator() {
   inner.add(lcdMesh);
 
   // keys: caps are the big pieces of the three key materials, symbols the flat small ones
-  const KEY_COL = { 'Text:ButtonType1': 0x34383d, 'Text:ButtonType2': 0xdfe3e1, 'Text:ButtonType3': 0x1f5c45 };
+  const KEY_COL = { 'Text:ButtonType1': 0x34383d, 'Text:ButtonType2': 0xdfe3e1, 'Text:ButtonType3': 0x8a6a3d };
   const caps = [];
   Object.entries(KEY_COL).forEach(([name, col]) => {
     const mat = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4 });
@@ -96,7 +96,7 @@ export function buildCalculator() {
   caps.forEach((cap) => {
     const [r, c] = cell(cap.centre), key = CALC_LAYOUT[r][c];
     // "=" is the one accent key
-    const col = key === '=' ? 0x1f5c45 : cap.col;
+    const col = key === '=' ? 0x8a6a3d : cap.col;
     const mat = cap.mat.clone();
     mat.color.setHex(col); mat.emissive = new THREE.Color(col); mat.emissiveIntensity = 0;
     const bg = new THREE.Group();
@@ -119,7 +119,7 @@ export function buildCalculator() {
     });
     bg.add(lbl);
     inner.add(bg);
-    const entry = { key, group: bg, mat, baseY: bg.position.y, btn, lbl, lblMat, lblHome, txt, glyph: new THREE.Color(0x1f5c45), hx: bg.position.x, hz: bg.position.z, r, c, idx: 0 };
+    const entry = { key, group: bg, mat, baseY: bg.position.y, btn, lbl, lblMat, lblHome, txt, glyph: new THREE.Color(0x8a6a3d), hx: bg.position.x, hz: bg.position.z, r, c, idx: 0 };
     btn.userData.entry = entry; lbl.children.forEach((m) => { m.userData.entry = entry; });
     buttons.push(entry); pickables.push(btn, ...lbl.children);
   });
@@ -130,7 +130,7 @@ export function buildCalculator() {
   inner.children.forEach((o) => { if (o.isMesh) o.material.clippingPlanes = [clip]; });
   // glowing slice that sweeps across while the body is scanned in
   const scan = new THREE.Mesh(new THREE.BoxGeometry(BW + 0.08, BH + 0.06, 0.012),
-    new THREE.MeshBasicMaterial({ color: 0x2f8a63, transparent: true, opacity: 0.85, toneMapped: false }));
+    new THREE.MeshBasicMaterial({ color: 0xe0c08c, transparent: true, opacity: 0.85, toneMapped: false }));
   scan.position.y = BH / 2;
   inner.add(scan);
   const z0 = buttons[0].hz, gz = (buttons[buttons.length - 1].hz - z0) / 4;

@@ -10,14 +10,14 @@
 <meta property="og:title" content="Rao Ali Badar | Accounting &amp; Finance" />
 <meta property="og:description" content="Accounting &amp; Finance graduate in Pakistan. Bank reconciliation, general ledger, billing, budgeting and CRM operations." />
 <meta name="twitter:card" content="summary" />
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f5c45'/%3E%3Ctext x='12' y='47' font-family='Arial,sans-serif' font-weight='700' font-size='40' fill='%23ffffff'%3ER%3C/text%3E%3Ccircle cx='48' cy='43' r='5' fill='%23a8e0c3'/%3E%3C/svg%3E" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%238a6a3d'/%3E%3Ctext x='12' y='47' font-family='Arial,sans-serif' font-weight='700' font-size='40' fill='%23ffffff'%3ER%3C/text%3E%3Ccircle cx='48' cy='43' r='5' fill='%23f4ecdc'/%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
 <style>
 :root{
-  --bg:#ffffff;--ink:#101915;--ink2:#3d4843;--mut:#5c6862;--line:rgba(16,25,21,.1);--tint:#eef4f1;
-  --green:#1f5c45;--green2:#2f8a63;--orange:#1f5c45;--blue:#2f8a63;--gold:#8fc2a8;--mint:#a8e0c3;
+  --bg:#ffffff;--ink:#1d1a16;--ink2:#4a443b;--mut:#6b6358;--line:rgba(29,26,22,.1);--tint:#faf6ee;
+  --cream:#f4ecdc;--cream2:#e9dcc2;--accent:#8a6a3d;--accent2:#a8834f;
   --display:'Inter Tight','Helvetica Neue',Arial,sans-serif;--body:'Inter','Helvetica Neue',Arial,sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -27,11 +27,11 @@ body{background:var(--bg);color:var(--ink);font-family:var(--body);overflow-x:hi
 body.hover-key,body.hover-key *{cursor:pointer}
 ::selection{background:var(--ink);color:var(--bg)}
 a,button{cursor:pointer}
-:focus-visible{outline:2px solid var(--green);outline-offset:4px;border-radius:6px}
-.contact :focus-visible{outline-color:var(--mint)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
+.contact :focus-visible{outline-color:var(--accent)}
 #webgl{position:fixed;inset:0;width:100vw;height:100vh;display:block;z-index:1;pointer-events:none}
 main{position:relative;z-index:2}
-.flash{position:fixed;inset:0;z-index:15;background:#fff;opacity:0;pointer-events:none}
+.veil{position:fixed;inset:0;z-index:15;background:var(--cream);opacity:0;pointer-events:none}/* the screen dive ends in cream */
 section{position:relative}
 .wrap{padding:0 5vw}
 h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
@@ -41,18 +41,18 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
 /* ---------- nav ---------- */
 .nav{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:22px 5vw;transition:padding .45s cubic-bezier(.2,.8,.2,1),background-color .45s,box-shadow .45s,backdrop-filter .45s}
 /* once the page scrolls the nav stays put on a frosted bar, so text never runs under it */
-.nav.scrolled{padding-top:12px;padding-bottom:12px;background:rgba(255,255,255,.78);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);box-shadow:0 1px 0 rgba(16,25,21,.07),0 10px 30px -18px rgba(16,40,30,.35)}
-.nav.scrolled .pill{background:rgba(255,255,255,.55);box-shadow:0 0 0 1px rgba(16,25,21,.06)}
-.nav.scrolled.on-dark{background:rgba(23,73,55,.82);box-shadow:0 1px 0 rgba(255,255,255,.08)}
+.nav.scrolled{padding-top:12px;padding-bottom:12px;background:rgba(255,255,255,.78);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);box-shadow:0 1px 0 rgba(29,26,22,.07),0 10px 30px -18px rgba(40,30,16,.35)}
+.nav.scrolled .pill{background:rgba(255,255,255,.55);box-shadow:0 0 0 1px rgba(29,26,22,.06)}
+.nav.scrolled.on-dark{background:rgba(244,236,220,.85);box-shadow:0 1px 0 rgba(29,26,22,.08)}
 .logo{font:700 20px var(--display);letter-spacing:-.03em;color:var(--ink);text-decoration:none}
-.logo span{color:var(--orange)}
-.nav.on-dark .logo{color:#ffffff}.nav.on-dark .logo span{color:var(--mint)}
+.logo span{color:var(--accent)}
+.nav.on-dark .logo span{color:var(--accent)}
 .foot a{color:inherit}
 .pill{display:flex;gap:4px;padding:5px;border-radius:999px;background:rgba(255,255,255,.7);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 8px 24px -12px rgba(0,0,0,.2)}
 .pill a{font:600 13.5px var(--body);color:var(--ink2);text-decoration:none;padding:9px 15px;border-radius:999px;transition:background .25s,color .25s}
 .pill a:hover{background:var(--ink);color:#fff}
 .btn{display:inline-flex;align-items:center;gap:10px;padding:15px 24px;border-radius:999px;font:600 14.5px var(--body);text-decoration:none;color:#fff;background:var(--ink);border:0;cursor:pointer;transition:transform .3s,background .3s}
-.btn:hover{background:var(--green)}
+.btn:hover{background:var(--accent)}
 .btn.light{background:#fff;color:var(--ink);box-shadow:0 10px 30px -14px rgba(0,0,0,.3)}
 .btn.light:hover{background:var(--ink);color:#fff}
 .btn .ic{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:12px}
@@ -65,7 +65,10 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
 @keyframes pulse{50%{box-shadow:0 0 0 8px rgba(47,191,113,.05)}}
 .hero-row{display:flex;align-items:flex-end;justify-content:space-between;gap:40px}
 .hero h1{font-size:clamp(58px,9.4vw,164px);line-height:.88;font-weight:600}
-.kname{width:min(48vw,720px);aspect-ratio:34/7}/* the name spelled in 3D keys is fitted into this box */
+/* the name spelled in 3D keys is fitted into this box, in the middle of the hero */
+.hero{position:relative}
+.kname{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);width:min(62vw,900px);aspect-ratio:34/7;pointer-events:none}
+.hero-side{margin-left:auto}
 .hero-side{max-width:330px;padding-bottom:12px}
 .hero-side p{font:500 17px/1.5 var(--body);color:var(--ink2);margin-bottom:22px}
 .hero-side b{color:var(--ink)}
@@ -77,14 +80,14 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
 .unify{height:100vh;display:grid;place-items:center;overflow:hidden}
 .unify h2{font-size:clamp(56px,9vw,150px);line-height:.92;text-align:center;color:var(--ink);position:relative;z-index:2}
 .unify h2 .ch{opacity:.12}
-.unify h2 em{font-style:normal;color:var(--green)}
-.fcard{position:absolute;z-index:1;background:linear-gradient(145deg,rgba(255,255,255,.92),rgba(246,250,248,.78));backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);border:1px solid rgba(255,255,255,.9);border-radius:20px;padding:18px 20px;box-shadow:0 1px 0 rgba(255,255,255,1) inset,0 -1px 0 rgba(16,40,30,.05) inset,0 1px 2px rgba(16,40,30,.06),0 6px 12px -4px rgba(16,40,30,.08),0 24px 40px -18px rgba(16,40,30,.22),0 60px 80px -40px rgba(16,40,30,.28);font-family:var(--body);will-change:transform;transform-style:preserve-3d}
+.unify h2 em{font-style:normal;color:var(--accent)}
+.fcard{position:absolute;z-index:1;background:linear-gradient(145deg,rgba(255,255,255,.92),rgba(250,246,238,.78));backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);border:1px solid rgba(255,255,255,.9);border-radius:20px;padding:18px 20px;box-shadow:0 1px 0 rgba(255,255,255,1) inset,0 -1px 0 rgba(40,30,16,.05) inset,0 1px 2px rgba(40,30,16,.06),0 6px 12px -4px rgba(40,30,16,.08),0 24px 40px -18px rgba(40,30,16,.22),0 60px 80px -40px rgba(40,30,16,.28);font-family:var(--body);will-change:transform;transform-style:preserve-3d}
 .fcard::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(120deg,rgba(255,255,255,.75) 0%,rgba(255,255,255,0) 38%,rgba(255,255,255,0) 70%,rgba(31,92,69,.05) 100%)}
 .fcard small{display:block;font:600 12px var(--body);color:var(--mut);margin-bottom:6px}
 .fcard b{font:600 30px var(--display);letter-spacing:-.03em}
-.fcard .up{font:600 12.5px var(--body);color:var(--green2);margin-left:8px}
+.fcard .up{font:600 12.5px var(--body);color:var(--accent2);margin-left:8px}
 .fcard .row{display:flex;align-items:center;gap:10px;font:600 14px var(--body)}
-.fcard .dot{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;font-size:16px;box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 6px 12px -6px rgba(16,40,30,.6)}
+.fcard .dot{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:var(--ink);font-size:16px;box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 6px 12px -6px rgba(40,30,16,.6)}
 .fcard svg{display:block}
 
 /* ---------- steps (pinned) ---------- */
@@ -93,7 +96,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
 .steps-eyebrow{font:600 15px var(--body);letter-spacing:0;color:var(--mut);margin-bottom:26px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .step{display:flex;align-items:center;gap:22px;font:600 clamp(48px,6.6vw,108px)/1.02 var(--display);letter-spacing:-.05em;color:var(--ink);opacity:.12;transition:opacity .5s,transform .5s;transform-origin:left}
-.step .sq{width:.72em;height:.72em;border-radius:.2em;display:grid;place-items:center;color:#fff;font-size:.42em;flex:none;transform:scale(.6);transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
+.step .sq{width:.72em;height:.72em;border-radius:.2em;display:grid;place-items:center;color:var(--ink);font-size:.42em;flex:none;transform:scale(.6);transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
 .step.on{opacity:1}.step.on .sq{transform:scale(1)}
 .step.past{opacity:.35}
 .step-desc{margin-top:28px;max-width:440px;min-height:84px;font:500 17px/1.55 var(--body);color:var(--ink2)}
@@ -101,7 +104,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
 @keyframes fadeup{from{opacity:0;transform:translateY(14px)}}
 
 /* ---------- skills ---------- */
-.skills{padding:16vh 0 10vh}
+.skills{padding:16vh 0 10vh;background:var(--cream)}
 .sec-head{display:flex;justify-content:space-between;align-items:flex-end;gap:40px;margin-bottom:7vh}
 .sec-head h2{font-size:clamp(44px,6vw,96px);line-height:.95}
 .sec-head p{max-width:360px;font:500 16px/1.6 var(--body);color:var(--ink2)}
@@ -109,11 +112,11 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
 .marquee:last-of-type{border-bottom:1px solid var(--line)}
 .marquee .track{display:inline-flex;gap:56px;font:600 clamp(44px,6vw,96px)/1.15 var(--display);letter-spacing:-.045em;will-change:transform}
 .marquee .track span{display:inline-flex;align-items:center;gap:56px}
-.marquee .track span:after{content:'';width:.32em;height:.32em;border-radius:50%;background:var(--orange)}
+.marquee .track span:after{content:'';width:.32em;height:.32em;border-radius:50%;background:var(--accent)}
 .marquee.outline .track{color:transparent;-webkit-text-stroke:1.5px var(--ink)}
-.marquee.outline .track span:after{background:var(--green)}
+.marquee.outline .track span:after{background:var(--accent)}
 .skill-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:8vh}
-.sk{background:#fff;border-radius:24px;padding:26px;box-shadow:0 20px 50px -30px rgba(16,40,30,.35)}
+.sk{background:#fff;border-radius:24px;padding:26px;box-shadow:0 20px 50px -30px rgba(40,30,16,.35)}
 .sk .num{font:600 56px/1 var(--display);letter-spacing:-.05em}
 .sk .num small{font-size:24px;letter-spacing:-.01em;color:var(--mut);margin-left:.3em}
 .sk h3{font:600 17px var(--body);letter-spacing:0;margin:14px 0 8px}
@@ -134,7 +137,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
 .pcard .no{font:600 15px var(--display);opacity:.7}
 .pcard .viz{position:absolute;right:-14px;top:26px;width:44%;opacity:.95}
 .pcard .big{font:600 clamp(48px,4.4vw,72px)/1 var(--display);letter-spacing:-.05em}
-.c1{background:var(--green)}.c2{background:#16402f}.c3{background:var(--ink)}.c4{background:#2f8a63}
+.c1{background:var(--accent)}.c2{background:#3a2e20}.c3{background:var(--ink)}.c4{background:#9a7646}
 
 /* ---------- calculator ---------- */
 .calc{min-height:100vh;display:flex;align-items:center}
@@ -153,38 +156,38 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
 .num-grid div:last-child{border:0}
 .num-grid b{display:block;font:600 clamp(56px,6.5vw,110px)/1 var(--display);letter-spacing:-.06em}
 .num-grid span{font:500 15px var(--body);color:var(--ink2)}
-.num-grid .yr{color:var(--green)}
+.num-grid .yr{color:var(--accent)}
 .num-grid .odo,.num-grid .odo *{font:inherit;color:inherit;letter-spacing:inherit}
 .odo{position:relative;display:inline-block;height:1em;overflow:hidden;vertical-align:top}
 .odo > em{visibility:hidden}
 .odo > span{position:absolute;left:0;right:0;top:0;text-align:center}
 .odo > span > i{display:block;height:1em}
-.progress{position:fixed;top:0;left:0;right:0;height:3px;background:var(--orange);transform-origin:0 50%;transform:scaleX(0);z-index:21;pointer-events:none}
+.progress{position:fixed;top:0;left:0;right:0;height:3px;background:var(--accent);transform-origin:0 50%;transform:scaleX(0);z-index:21;pointer-events:none}
 @media (hover:hover) and (pointer:fine){
   .pcard::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.2),transparent 45%);opacity:0;transition:opacity .4s}
   .pcard:hover::after{opacity:1}
 }
 
 /* ---------- contact ---------- */
-.contact{background:var(--green);color:#ffffff;border-radius:36px 36px 0 0;padding:10vh 5vw 26px;position:relative;z-index:3}
+.contact{background:var(--cream);color:var(--ink);border-radius:36px 36px 0 0;padding:10vh 5vw 26px;position:relative;z-index:3}
 .contact h2{font-size:clamp(52px,7.5vw,124px);line-height:.88;font-weight:600}
-.contact h2 em{font-style:normal;color:var(--mint)}
-.contact .lead{max-width:520px;margin-top:3.5vh;font:500 18px/1.6 var(--body);color:rgba(255,255,255,.9)}
-.contact .alt{margin-top:14px;font:500 15px var(--body);color:rgba(255,255,255,.85)}
-.contact .alt a{color:#ffffff}
-.contact .mail{display:inline-block;margin-top:3vh;font:600 clamp(24px,3vw,44px) var(--display);color:#ffffff;text-decoration:none;border-bottom:2px solid rgba(255,255,255,.35);padding-bottom:6px;transition:border-color .3s}
-.contact .mail:hover{border-color:var(--mint)}
+.contact h2 em{font-style:normal;color:var(--accent)}
+.contact .lead{max-width:520px;margin-top:3.5vh;font:500 18px/1.6 var(--body);color:var(--ink2)}
+.contact .alt{margin-top:14px;font:500 15px var(--body);color:var(--ink2)}
+.contact .alt a{color:var(--ink)}
+.contact .mail{display:inline-block;margin-top:3vh;font:600 clamp(24px,3vw,44px) var(--display);color:var(--ink);text-decoration:none;border-bottom:2px solid rgba(29,26,22,.25);padding-bottom:6px;transition:border-color .3s}
+.contact .mail:hover{border-color:var(--accent)}
 .contact .row{display:flex;gap:12px;flex-wrap:wrap;margin-top:3.5vh}
-.contact .btn{background:#ffffff;color:var(--ink)}.contact .btn:hover{background:var(--mint)}
-.contact .btn.ghost{background:transparent;color:#ffffff;border:1px solid rgba(255,255,255,.3)}
-.foot{display:flex;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;margin-top:6vh;padding-top:16px;border-top:1px solid rgba(255,255,255,.18);font:500 12px/1.5 var(--body);color:rgba(255,255,255,.72)}
+.contact .btn{background:var(--ink);color:#ffffff}.contact .btn:hover{background:var(--accent)}
+.contact .btn.ghost{background:transparent;color:var(--ink);border:1px solid rgba(29,26,22,.25)}
+.foot{display:flex;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;margin-top:6vh;padding-top:16px;border-top:1px solid rgba(29,26,22,.12);font:500 12px/1.5 var(--body);color:var(--mut)}
 
 /* ---------- misc ---------- */
 .cursor{position:fixed;left:0;top:0;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--ink);pointer-events:none;z-index:60;mix-blend-mode:difference;background:#fff;transition:width .3s,height .3s,margin .3s}
 .cursor.big{width:56px;height:56px;margin:-28px 0 0 -28px}
-#loader{position:fixed;inset:0;z-index:100;background:var(--green);color:#fff;display:flex;align-items:flex-end;justify-content:space-between;padding:5vw}
+#loader{position:fixed;inset:0;z-index:100;background:var(--cream);color:var(--ink);display:flex;align-items:flex-end;justify-content:space-between;padding:5vw}
 #loader .lname{font:600 clamp(28px,3vw,44px) var(--display);letter-spacing:-.03em}
-#loader .lname span{color:var(--mint)}
+#loader .lname span{color:var(--accent)}
 #loader .lcount{font:600 clamp(90px,16vw,260px)/.8 var(--display);letter-spacing:-.06em;font-variant-numeric:tabular-nums}
 @media (max-width:860px){
   .pill,.nav .btn{display:none}
@@ -193,7 +196,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
   .sec-head{flex-direction:column;align-items:flex-start}
   .skill-grid{grid-template-columns:1fr 1fr}
   .hero .badge{position:static;align-self:flex-start;margin-bottom:18px}
-  .kname{width:100%}
+  .kname{width:86vw;top:31%}.hero-side{margin-left:0}
   .work{justify-content:flex-start;padding-top:84px}.work .sec-head{margin-bottom:3vh}
   .pcard{width:78vw;height:46vh;padding:22px}.pcard .viz{width:80%;opacity:.35}
   .calc{align-items:flex-start;padding-top:14vh}.calc-text{width:100%}
@@ -222,7 +225,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
 <body>
 <div id="loader" aria-hidden="true"><div class="lname">Rao Ali Badar<span>.</span></div><div class="lcount">0</div></div>
 <canvas id="webgl" aria-hidden="true"></canvas>
-<div class="flash" aria-hidden="true"></div>
+<div class="veil" aria-hidden="true"></div>
 <div class="cursor" aria-hidden="true"></div>
 
 <div class="progress" aria-hidden="true"></div>
@@ -257,14 +260,14 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
   <section class="unify" id="unify">
     <h2 id="unifyText">Accurate numbers.<br><em>Organised records.</em></h2>
     <div class="fcard" data-speed="1.2" style="left:7%;top:14%"><small>General ledger</small><b>Reconciled</b><span class="up">✓</span></div>
-    <div class="fcard" data-speed="0.7" style="right:9%;top:10%"><div class="row"><span class="dot" style="background:var(--green)">✓</span>Invoice sent, tracked to paid</div></div>
+    <div class="fcard" data-speed="0.7" style="right:9%;top:10%"><div class="row"><span class="dot" style="background:var(--cream2)">✓</span>Invoice sent, tracked to paid</div></div>
     <div class="fcard" data-speed="1.5" style="left:12%;bottom:12%">
       <small>Budget vs actual</small>
-      <svg width="200" height="70" viewBox="0 0 200 70"><g fill="#1f5c45"><rect x="4" y="30" width="16" height="40" rx="4"/><rect x="44" y="18" width="16" height="52" rx="4"/><rect x="84" y="36" width="16" height="34" rx="4"/><rect x="124" y="8" width="16" height="62" rx="4"/><rect x="164" y="22" width="16" height="48" rx="4"/></g><g fill="#8fc2a8"><rect x="22" y="40" width="16" height="30" rx="4"/><rect x="62" y="28" width="16" height="42" rx="4"/><rect x="102" y="44" width="16" height="26" rx="4"/><rect x="142" y="20" width="16" height="50" rx="4"/><rect x="182" y="30" width="16" height="40" rx="4"/></g></svg>
+      <svg width="200" height="70" viewBox="0 0 200 70"><g fill="#8a6a3d"><rect x="4" y="30" width="16" height="40" rx="4"/><rect x="44" y="18" width="16" height="52" rx="4"/><rect x="84" y="36" width="16" height="34" rx="4"/><rect x="124" y="8" width="16" height="62" rx="4"/><rect x="164" y="22" width="16" height="48" rx="4"/></g><g fill="#e2d2b2"><rect x="22" y="40" width="16" height="30" rx="4"/><rect x="62" y="28" width="16" height="42" rx="4"/><rect x="102" y="44" width="16" height="26" rx="4"/><rect x="142" y="20" width="16" height="50" rx="4"/><rect x="182" y="30" width="16" height="40" rx="4"/></g></svg>
     </div>
-    <div class="fcard" data-speed="0.9" style="right:6%;bottom:18%"><div class="row"><span class="dot" style="background:var(--orange)">!</span>Duplicate entry flagged</div></div>
+    <div class="fcard" data-speed="0.9" style="right:6%;bottom:18%"><div class="row"><span class="dot" style="background:var(--cream2)">!</span>Duplicate entry flagged</div></div>
     <div class="fcard" data-speed="1.8" style="right:24%;top:30%"><small>Bank statement</small><b>Matched</b></div>
-    <div class="fcard" data-speed="0.5" style="left:30%;top:6%"><div class="row"><span class="dot" style="background:var(--blue)">#</span>Expenses categorised</div></div>
+    <div class="fcard" data-speed="0.5" style="left:30%;top:6%"><div class="row"><span class="dot" style="background:var(--cream2)">#</span>Expenses categorised</div></div>
     <div class="fcard" data-speed="1.3" style="left:40%;bottom:6%"><small>Month-end</small><b>Closed</b><span class="up">✓</span></div>
   </section>
 
@@ -272,9 +275,9 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
   <section class="steps wrap" id="steps">
     <div class="steps-list">
       <h2 class="steps-eyebrow">What I do</h2>
-      <div class="step" data-mode="ledger"><span class="sq" style="background:var(--green)" aria-hidden="true">✓</span>Reconcile</div>
-      <div class="step" data-mode="dash"><span class="sq" style="background:var(--blue)" aria-hidden="true">%</span>Report</div>
-      <div class="step" data-mode="crm"><span class="sq" style="background:var(--orange)" aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>Automate</div>
+      <div class="step" data-mode="ledger"><span class="sq" style="background:var(--cream2)" aria-hidden="true">✓</span>Reconcile</div>
+      <div class="step" data-mode="dash"><span class="sq" style="background:var(--cream2)" aria-hidden="true">%</span>Report</div>
+      <div class="step" data-mode="crm"><span class="sq" style="background:var(--cream2)" aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>Automate</div>
       <div class="step-desc">
         <span>I record bank statements in Excel and reconcile them to the general ledger, so every balance traces back to its source.</span>
         <span>Budget preparation, variance analysis and cost tracking, put into summaries that project managers and the finance team can use.</span>
@@ -301,13 +304,13 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
     <div class="sec-head"><h2>Selected work.</h2><p>CRM work for real clients, plus demonstrations of how I run billing, onboarding and monthly records. Scroll to move through them.</p></div>
     <div class="track-h">
       <article class="pcard c1"><div><span class="no">01</span><h3>CRM management</h3><p>Set up CRM workflows around each client's real process, automated the repetitive steps, and organised client records so the team works from one source.</p></div>
-        <svg class="viz" viewBox="0 0 300 200"><polyline fill="none" stroke="var(--mint)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" points="10,170 60,140 100,150 150,90 200,100 250,40 290,30"/><g fill="rgba(255,255,255,.18)"><rect x="10" y="120" width="30" height="80"/><rect x="60" y="100" width="30" height="100"/><rect x="110" y="110" width="30" height="90"/><rect x="160" y="70" width="30" height="130"/><rect x="210" y="60" width="30" height="140"/><rect x="260" y="30" width="30" height="170"/></g></svg>
+        <svg class="viz" viewBox="0 0 300 200"><polyline fill="none" stroke="var(--cream)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" points="10,170 60,140 100,150 150,90 200,100 250,40 290,30"/><g fill="rgba(255,255,255,.18)"><rect x="10" y="120" width="30" height="80"/><rect x="60" y="100" width="30" height="100"/><rect x="110" y="110" width="30" height="90"/><rect x="160" y="70" width="30" height="130"/><rect x="210" y="60" width="30" height="140"/><rect x="260" y="30" width="30" height="170"/></g></svg>
         <div class="meta"><div class="tags"><span>HubSpot</span><span>Zoho CRM</span><span>GoHighLevel</span></div><span class="kind">Client work</span></div></article>
       <article class="pcard c2"><div><span class="no">02</span><h3>Billing &amp; invoicing</h3><p>A monthly invoicing and payment-tracking routine for a business with recurring clients: one tracker, a fixed billing cycle, and a weekly look at overdue items.</p></div>
         <svg class="viz" viewBox="0 0 300 200"><circle cx="150" cy="100" r="70" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="34"/><circle cx="150" cy="100" r="70" fill="none" stroke="#fff" stroke-width="34" stroke-dasharray="290 440" transform="rotate(-90 150 100)"/></svg>
         <div class="meta"><div class="tags"><span>Stripe</span><span>HoneyBook</span><span>Spreadsheets</span></div><span class="kind">Demonstration</span></div></article>
       <article class="pcard c3"><div><span class="no">03</span><h3>Client onboarding</h3><p>One shared checklist that takes a new client from signed agreement to first invoice, so every client starts with the same complete record.</p></div>
-        <svg class="viz" viewBox="0 0 300 200" aria-hidden="true"><g font-family="Inter,Arial" font-size="15" font-weight="600"><rect x="20" y="20" width="260" height="36" rx="10" fill="rgba(255,255,255,.08)"/><text x="36" y="43" fill="#fff">Client record created</text><text x="250" y="43" fill="#7ee0a8">✓</text><rect x="20" y="70" width="260" height="36" rx="10" fill="rgba(255,255,255,.08)"/><text x="36" y="93" fill="#fff">Billing details added</text><text x="250" y="93" fill="#7ee0a8">✓</text><rect x="20" y="120" width="260" height="36" rx="10" fill="rgba(168,224,195,.22)"/><text x="36" y="143" fill="#fff">First invoice</text><text x="222" y="143" fill="#a8e0c3">next</text></g></svg>
+        <svg class="viz" viewBox="0 0 300 200" aria-hidden="true"><g font-family="Inter,Arial" font-size="15" font-weight="600"><rect x="20" y="20" width="260" height="36" rx="10" fill="rgba(255,255,255,.08)"/><text x="36" y="43" fill="#fff">Client record created</text><text x="250" y="43" fill="#e8cf9f">✓</text><rect x="20" y="70" width="260" height="36" rx="10" fill="rgba(255,255,255,.08)"/><text x="36" y="93" fill="#fff">Billing details added</text><text x="250" y="93" fill="#e8cf9f">✓</text><rect x="20" y="120" width="260" height="36" rx="10" fill="rgba(168,224,195,.22)"/><text x="36" y="143" fill="#fff">First invoice</text><text x="222" y="143" fill="#f4ecdc">next</text></g></svg>
         <div class="meta"><div class="tags"><span>HubSpot</span><span>Dubsado</span><span>Confluence</span></div><span class="kind">Demonstration</span></div></article>
       <article class="pcard c4"><div><span class="no">04</span><h3>Financial data organisation</h3><p>Monthly summaries built from structured spreadsheets, with checks that run before any figure reaches a report.</p></div>
         <svg class="viz" viewBox="0 0 300 200"><path d="M10 180 C 80 170, 120 140, 160 110 S 240 40, 290 20" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M10 180 C 80 170, 120 140, 160 110 S 240 40, 290 20 L290 200 L10 200Z" fill="rgba(255,255,255,.14)"/></svg>

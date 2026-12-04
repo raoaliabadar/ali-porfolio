@@ -1,5 +1,13 @@
 # Changes
 
+## 2026-12-05: screen dive and cream theme
+- The screen break at the end of "What I do" is gone (cracks, ink, glass pieces and dust removed). Instead the laptop comes to the centre, the view pushes in until the screen fills the window, then dives through it; a cream veil rises, the laptop is hidden and the page carries on into the cream Toolkit section.
+- Colour theme: green replaced with cream and white across the page (contact block, loader, Toolkit section, icon squares, work cards, progress line), the laptop screen, boot screen, keyboard glow, name-key highlight and the calculator's "=" key. Small marks and large headline words use a deep cream / caramel so they stay readable on white.
+
+## 2026-12-04 (3): name moved up, and it reacts
+- The key-cap name now sits in the middle of the hero (higher than before), so the laptop also builds fully on screen.
+- Name keys are thick 3D blocks; the name tilts with the mouse, keys near the pointer lift, face it and turn green, a green typing ripple runs along the letters every few seconds, and typing a letter on the keyboard pops that key out.
+
 ## 2026-12-04 (2): one name in the hero
 - The big text headline "Rao Ali Badar." is no longer drawn; the name spelled in keyboard keys sits in its place (`.kname` box). The `h1` stays for screen readers and search.
 

@@ -155,7 +155,7 @@ export function initUI({ onReady, pressKey, setMode }) {
     });
   });
 
-  // ---------- logo turns light while the green contact block is under the nav ----------
+  // ---------- nav bar turns cream while the cream contact block is under it ----------
   ScrollTrigger.create({ trigger: '.contact', start: 'top 60px', end: 'bottom top', toggleClass: { targets: '.nav', className: 'on-dark' } });
 
   // ---------- numbers: odometer roll ----------
