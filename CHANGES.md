@@ -1,5 +1,8 @@
 # Changes
 
+## 2026-12-04: name in keys
+- Hero opens with the keyboard keys spelling "Rao Ali": on load they tumble in and lock into the letters; on scroll each key flies off its letter into its slot on the keyboard while the deck, trackpad and lid build round them. The upright lid at the start (it read as a second laptop) is gone; the lid now comes in late and clicks onto the hinge.
+
 ## 2026-12-03 (3): hero build and screen break
 - Hero: the laptop now starts as an exploded view (deck, floating keyboard, trackpad, upright lid) and closes up in order as you scroll: deck rises, keys drop in a sweep with a key-press dip, trackpad slides in, lid slides onto the hinge, then the screen boots. The exploded view is fitted into the hero (`fitKit`).
 - The hero exit pose keeps a natural tilt instead of turning edge-on.

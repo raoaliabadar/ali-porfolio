@@ -21,14 +21,48 @@ const seeded = (seed) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-// assembly timeline, as fractions of a. At a = 0 the laptop is an exploded view: deck, a floating
-// keyboard, trackpad and the upright lid each hover off their places; then they close up in order.
+// assembly timeline, as fractions of a. At a = 0 the keyboard keys spell the name, standing up and facing
+// the viewer; then they fly off the letters into their slots on the keyboard while the laptop builds round them.
 export const ASM = {
-  deck: [0, 0.28], keys: [0.05, 0.5], keyDur: 0.11, pad: [0.42, 0.56], lid: [0.3, 0.62], coins: [0.8, 0.98],
+  keys: [0.04, 0.5], keyDur: 0.17, deck: [0.1, 0.32], pad: [0.42, 0.56], lid: [0.46, 0.72], coins: [0.8, 0.98],
 };
-// how far each part hovers off its place in the exploded view (laptop units, scaled by `spread`)
-const EXPLODE = { deck: -0.32, keys: 0.82, grid: 0.2, padY: 0.3, padZ: 0.65, lidY: 0.6, lidZ: -0.75 };
+// where the parts come in from (laptop units)
+const ENTER = { deck: -0.55, padY: 0.3, padZ: 0.65, lidY: 0.4, lidZ: -0.45 };
 const LID_STAND = 1.73; // the lid's opening angle in the finished hero pose (0.92 × 1.88)
+
+// the name, as a pixel font: one key cap per lit cell ('#'), 7 rows high
+const NAME_TEXT = 'Rao Ali';
+const GLYPHS = {
+  R: ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
+  a: ['....', '....', '.##.', '...#', '.###', '#..#', '.###'],
+  o: ['....', '....', '.##.', '#..#', '#..#', '#..#', '.##.'],
+  A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  l: ['#', '#', '#', '#', '#', '#', '#'],
+  i: ['#', '.', '#', '#', '#', '#', '#'],
+  ' ': ['.', '.', '.', '.', '.', '.', '.'],
+};
+const CELL = 0.2; // one pixel of the name (a key cap is scaled to a square a little smaller than this)
+function nameCells() {
+  const cells = [];
+  let col = 0;
+  [...NAME_TEXT].forEach((ch) => {
+    const g = GLYPHS[ch];
+    g.forEach((row, r) => [...row].forEach((v, c) => { if (v === '#') cells.push({ col: col + c, row: r }); }));
+    col += g[0].length + 1;
+  });
+  const cols = col - 1;
+  return cells.map((p) => ({ ...p, x: (p.col - (cols - 1) / 2) * CELL, y: (3 - p.row) * CELL }));
+}
+
+// fades materials in/out; a material is only transparent while it is fading
+function fader(mats) {
+  const list = mats.map((m) => ({ m, o: m.opacity, tr: m.transparent }));
+  return (f) => list.forEach((e) => {
+    const want = e.tr || f < 0.999;
+    if (e.m.transparent !== want) { e.m.transparent = want; e.m.needsUpdate = true; }
+    e.m.opacity = e.o * f;
+  });
+}
 
 // ---------- dimensions (laptop units: 3.4 wide; base from y = 0, centred on x / z) ----------
 const W = 3.4, D = 2.36, BASE_H = 0.13, CORNER = 0.17;
@@ -220,11 +254,28 @@ export function buildLaptop() {
   }
   setBacklight(0);
 
-  // keys drop into their slots as a sweep from left to right (slightly back to front), a little jittered
+  // the name: the key caps closest to a square light its cells, matched left to right so every key flies a short,
+  // tidy path down to its slot; the rest (space bar, shifts, return ...) wait hidden and grow in as they fly
   const rnd = seeded(20261201);
-  keys.forEach((k) => { k.order = ((k.x + KB_W / 2) / KB_W) * 0.8 + ((k.z - KB_BACK) / KB_D) * 0.2 + rnd() * 0.06; });
-  const maxOrder = Math.max(...keys.map((k) => k.order));
-  keys.forEach((k) => { k.delay = ASM.keys[0] + (k.order / maxOrder) * (ASM.keys[1] - ASM.keys[0] - ASM.keyDur); });
+  const NAME_Y = BASE_H + 1.15, NAME_Z = kbCz + 0.5;
+  const cells = nameCells();
+  const squareness = (k) => Math.abs(k.w / k.d - 1) + k.w;
+  const lit = [...keys].sort((p, q) => squareness(p) - squareness(q)).slice(0, cells.length).sort((p, q) => p.x - q.x || p.z - q.z);
+  [...cells].sort((p, q) => p.x - q.x || q.y - p.y).forEach((c, i) => { lit[i].cell = c; });
+  const maxCol = Math.max(...cells.map((c) => c.col));
+  const flight = ASM.keys[1] - ASM.keys[0] - ASM.keyDur;
+  keys.forEach((k) => {
+    const c = k.cell;
+    k.n = c ? new THREE.Vector3(c.x, NAME_Y + c.y, NAME_Z) : new THREE.Vector3(k.x * 0.6, NAME_Y, NAME_Z - 0.3);
+    // the name lets go letter by letter, left to right; hidden keys go with the letters above their slot
+    const order = c ? c.col / maxCol : (k.x + KB_W / 2) / KB_W;
+    k.delay = ASM.keys[0] + Math.min(1, order + rnd() * 0.06) * flight;
+    // before the name forms (page load) every key is tumbling somewhere round it
+    const ang = rnd() * Math.PI * 2, rad = 1.6 + rnd() * 2.2;
+    k.mix = new THREE.Vector3(Math.cos(ang) * rad * 1.4, Math.sin(ang) * rad * 0.8, (rnd() - 0.5) * 2.5);
+    k.spin = new THREE.Vector3((rnd() - 0.5) * 7, (rnd() - 0.5) * 7, (rnd() - 0.5) * 7);
+  });
+  const qUp = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2); // key top facing the viewer
 
   // trackpad (dark glass, flush with the deck) and the Touch ID button's ring
   const padMat = new THREE.MeshPhysicalMaterial({ color: 0x111215, metalness: 0.2, roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.35, envMapIntensity: 0.3 });
@@ -320,46 +371,65 @@ export function buildLaptop() {
 
   // ---------- assembly ----------
   let keysSettled = false;
-  // the floating keyboard: a loose grid above the deck with a slow wave running through it;
-  // each key falls (speeding up) into its slot, then dips like a pressed key and springs back
-  function placeKeys(a, t, spread) {
-    const grid = 1 + EXPLODE.grid * spread;
+  const qA = new THREE.Quaternion(), qI = new THREE.Quaternion(), eA = new THREE.Euler(), vA = new THREE.Vector3(), vB = new THREE.Vector3();
+  const SQ = CELL * 0.84;
+  // mix (page load, 1 → 0): keys tumble in from all round and lock into the name.
+  // Then each key leaves its letter, arcs over to just above its slot turning flat, and drops in with a key-press dip.
+  function placeKeys(a, t, mix) {
+    const mx = easeIO(mix);
     keys.forEach((k) => {
       const p = seg(a, k.delay, k.delay + ASM.keyDur), { m } = k;
-      if (p >= 1) { m.position.set(k.x, k.y, k.z); m.rotation.set(0, 0, 0); return; }
-      const ph = t * 1.6 - k.x * 1.4 - (k.z - kbCz) * 2.4;
-      const hx = k.x * grid, hz = kbCz + (k.z - kbCz) * grid;
-      const hy = k.y + (EXPLODE.keys + Math.sin(ph) * 0.035) * spread;
-      const f = Math.min(1, p / 0.78), free = 1 - f;
-      m.position.set(hx + (k.x - hx) * easeOut(f), hy + (k.y - hy) * f * f, hz + (k.z - hz) * easeOut(f));
-      if (p > 0.78) m.position.y = k.y - Math.sin(((p - 0.78) / 0.22) * Math.PI) * 0.012;
-      m.rotation.set(Math.cos(ph) * 0.1 * free * spread, 0, Math.cos(ph) * 0.05 * free * spread);
+      if (p >= 1) { m.position.set(k.x, k.y, k.z); m.quaternion.identity(); m.scale.set(1, 1, 1); return; }
+      // in the name: a square cap, with a slow shimmer running along the letters
+      const wave = Math.sin(t * 2 - k.n.x * 1.3);
+      vA.copy(k.n).addScaledVector(k.mix, mx); vA.z += wave * 0.03;
+      qA.copy(qUp).multiply(qI.setFromEuler(eA.set(k.spin.x * mx + wave * 0.06, k.spin.y * mx, k.spin.z * mx)));
+      const s0 = k.cell ? 1 : 0;
+      if (p <= 0) {
+        m.position.copy(vA); m.quaternion.copy(qA);
+        m.scale.set((SQ / k.w) * s0 + 1e-4, s0 + 1e-4, (SQ / k.d) * s0 + 1e-4);
+        return;
+      }
+      vB.set(k.x, k.y + 0.32, k.z); // just above the slot
+      const f = easeIO(Math.min(1, p / 0.8));
+      m.position.lerpVectors(vA, vB, f);
+      m.position.y += Math.sin(f * Math.PI) * 0.35;
+      m.quaternion.slerpQuaternions(qA, qI.identity(), easeOut(Math.min(1, p / 0.7)));
+      const g = easeOut(Math.min(1, p / 0.6));
+      m.scale.set((SQ / k.w) * s0 * (1 - g) + g, s0 * (1 - g) + g, (SQ / k.d) * s0 * (1 - g) + g);
+      if (p > 0.8) { const d = (p - 0.8) / 0.12; m.position.set(k.x, k.y + 0.32 * (1 - Math.min(1, d * d)), k.z); }
+      if (p > 0.92) m.position.y = k.y - Math.sin(((p - 0.92) / 0.08) * Math.PI) * 0.012;
     });
   }
 
-  // a: 0 (exploded view) → 1 (finished). spread scales the explosion (smaller on phones, larger during the intro).
+  const fadeDeck = fader([alu, wellMat, grillMat, edgeMat]);
+  const fadePad = fader([padMat, touchMat]);
+  const fadeLid = fader([aluLid, bezelMat, scrMat, glossMat]);
+  // a: 0 (keys spell the name) → 1 (finished laptop). mix: 1 while the keys are still scattered on page load.
   // Returns how far the lid is open (0..1).
-  function assemble(a, t = 0, spread = 1) {
+  function assemble(a, t = 0, mix = 0) {
     const done = a >= ASM.keys[1];
-    if (!(done && keysSettled)) placeKeys(a, t, spread);
-    keysSettled = done;
+    if (!(done && keysSettled)) placeKeys(a, t, mix);
+    keysSettled = done && mix === 0;
 
-    // deck rises into place first, so the keys have something to land on
+    // deck rises in under the keys as the name lets go
     const fd = easeOut(seg(a, ...ASM.deck));
-    deck.position.y = EXPLODE.deck * spread * (1 - fd) + Math.sin(t * 1.3) * 0.02 * spread * (1 - fd);
-    shadow.position.y = deck.position.y - 0.01;
-    shadow.material.opacity = 0.2 + 0.35 * fd;
+    deck.position.y = ENTER.deck * (1 - fd);
+    deck.visible = fd > 0.002; fadeDeck(fd);
+    shadow.visible = deck.visible; shadow.position.y = deck.position.y - 0.01; shadow.material.opacity = 0.55 * fd;
 
-    // trackpad hovers in front of the deck, then slides back and drops in
+    // trackpad slides in from the front and drops into place
     const fp = seg(a, ...ASM.pad);
-    pad.position.set(0, (EXPLODE.padY + Math.sin(t * 1.5 + 1) * 0.03) * spread * (1 - fp * fp), EXPLODE.padZ * spread * (1 - easeOut(fp)));
+    pad.position.set(0, ENTER.padY * (1 - fp * fp), ENTER.padZ * (1 - easeOut(fp)));
+    pad.visible = fp > 0.002; fadePad(Math.min(1, fp * 2));
 
-    // lid stands upright behind the deck and slides down onto the hinge. Its own opening (returned below)
-    // runs with the docking, so the screen keeps its angle and simply clicks into place.
+    // lid comes down from behind, already standing at its angle, and clicks onto the hinge. Its own opening
+    // (returned below) runs with the docking, so the screen keeps its angle.
     const fl = easeIO(seg(a, ...ASM.lid));
     const click = seg(a, ASM.lid[1], ASM.lid[1] + 0.05);
-    lidMount.position.set(lidHome.x, lidHome.y + (EXPLODE.lidY + Math.sin(t * 1.2 + 2) * 0.03) * spread * (1 - fl), lidHome.z + EXPLODE.lidZ * spread * (1 - fl));
+    lidMount.position.set(lidHome.x, lidHome.y + ENTER.lidY * (1 - fl), lidHome.z + ENTER.lidZ * (1 - fl));
     lidMount.rotation.x = -LID_STAND * (1 - fl) + (click > 0 && click < 1 ? Math.sin(click * Math.PI * 2) * 0.035 * (1 - click) : 0);
+    lidMount.visible = fl > 0.002; fadeLid(Math.min(1, fl * 5));
 
     coins.forEach((c) => {
       const u = c.userData, p = seg(a, u.delay, u.delay + 0.05);
@@ -403,8 +473,8 @@ export function buildLaptop() {
     return fl;
   }
 
-  // meshes that frame the exploded view (used to fit it on screen)
-  const kitMeshes = [base, lid, padMesh, keysGroup];
+  // the keys spelling the name (used to fit it on screen)
+  const kitMeshes = [keysGroup];
   // meshes that define the finished laptop's footprint (used to fit it on screen)
   const fitMeshes = [base, lid, ...coins];
   // ---------- screen break ----------

@@ -47,7 +47,7 @@ scene.add(calcPivot);
 // ---------------- poses (desktop: x, y, ds · mobile: mx, my, ms) ----------------
 // hero / steps / kit positions and scales are fitted to the layout in layoutPoses()
 const P = {
-  kit: { x: 0, y: 0, z: 0.4, rx: 0.62, ry: -0.42, rz: 0.03, ds: 1, mx: 0, my: 0.95, ms: 0.62 },
+  kit: { x: 0, y: 0, z: 0.4, rx: 0.1, ry: 0, rz: 0, ds: 1, mx: 0, my: 0.95, ms: 0.62 },
   hero: { x: 0, y: 0, z: 0, rx: 0.36, ry: -0.5, rz: 0, lid: 0.92, ds: 1, mx: 0, my: 0.75, ms: 0.6 },
   up: { x: 2.2, y: 6.5, z: -1, rx: 0.22, ry: -0.85, rz: 0.08, lid: 0.9, ds: 1, mx: 0, my: 7, ms: 0.62 },
   // where the laptop comes in from for the steps section (set in layoutPoses: from above on desktop, from the side on phones)
@@ -114,9 +114,9 @@ function fitScreen(s, band, mob, maxScale, cover = false) {
   laptop.lidPivot.rotation.x = -s.lid * 1.88;
   fitPose(lapPivot, [laptop.screenMesh], s, band, mob, maxScale, cover);
 }
-// the exploded view (assembly at 0) fills the band
+// the name spelled in keys (assembly at 0) fills the band
 function fitKit(band, mob, maxScale) {
-  laptop.assemble(0, 0, mob ? 0.62 : 1);
+  laptop.assemble(0, 0, 0);
   laptop.lidPivot.rotation.x = 0;
   fitPose(lapPivot, laptop.kitMeshes, P.kit, band, mob, maxScale);
 }
@@ -142,7 +142,7 @@ function layoutPoses() {
     // steps: right of the list, fully on screen
     const list = rel(steps.querySelector('.steps-list'), steps);
     fitLaptop(P.steps, { x0: list.right + 40, x1: vw - vw * 0.04, y0: nav + 20, y1: vh - 40 }, false, 1.3);
-    fitKit(heroBand, false, P.hero.ds * 1.1);
+    fitKit(heroBand, false, P.hero.ds * 1.6);
     P.up.x = P.steps.x; P.up.ds = P.hero.ds;
     Object.assign(P.enter, P.up);
     layoutCrack(vw, vh, false);
@@ -152,7 +152,7 @@ function layoutPoses() {
     fitLaptop(P.hero, heroBand, true, 0.75);
     const list = rel(steps.querySelector('.steps-list'), steps);
     fitLaptop(P.steps, { x0: vw * 0.04, x1: vw * 0.96, y0: list.bottom + 28, y1: vh - 18 }, true, 0.7);
-    fitKit(heroBand, true, P.hero.ms * 1.1);
+    fitKit(heroBand, true, P.hero.ms * 1.6);
     P.up.ms = P.hero.ms;
     // phones: slide in from the left at the laptop's own height, never across text
     const wppS = (2 * Math.tan((FOV * Math.PI) / 360) * (10 - P.steps.z)) / vh;
@@ -316,9 +316,9 @@ function tick() {
   camera.position.set(mouse.sx * 0.5 * calm + shake.x, -mouse.sy * 0.35 * calm + shake.y, 10);
   camera.lookAt(0, 0, 0);
 
-  // laptop: assemble from the exploded view, then gentle float + mouse tilt + intro rise
+  // laptop: keys spell the name, then build the laptop, then gentle float + mouse tilt + intro rise
   follow(asm, heroPin.progress, dt);
-  const open = laptop.assemble(asm.v, t, (mob ? 0.62 : 1) * (1 + intro.v * 0.8));
+  const open = laptop.assemble(asm.v, t, intro.v);
   let lp = heroOut.scrollTrigger.progress > 0 ? L : P.hero; // until the hero leaves, use the live fitted pose
   // end of the steps pin: move to the centre, push into the screen, then drop away once it has shattered
   // (driven from the pin's progress: start/end offsets inside a pinned trigger get shifted by the pin)
@@ -334,9 +334,9 @@ function tick() {
   const e = ease(Math.min(1, asm.v / 0.9));
   VK.forEach((k) => { V[k] = P.kit[k] + (lp[k] - P.kit[k]) * e; });
   const drop = ease(seg(crk.v, 0.8, 1));
-  apply(lapPivot, V, mob, (Math.sin(t * 1.1) * 0.04 - intro.v * 3) * (1 - zoomAmt) - drop * 9);
+  apply(lapPivot, V, mob, (Math.sin(t * 1.1) * 0.04 - intro.v * 0.8) * (1 - zoomAmt) - drop * 9);
   lapPivot.rotation.x += drop * 0.5;
-  lapPivot.rotation.y += (mouse.sx * 0.2 + intro.v * 1.2) * (1 - zoomAmt);
+  lapPivot.rotation.y += (mouse.sx * 0.2 + intro.v * 0.3) * (1 - zoomAmt);
   lapPivot.rotation.x += mouse.sy * 0.1 * (1 - zoomAmt);
   laptop.lidPivot.rotation.x = -lp.lid * 1.88 * open;
   lapPivot.updateMatrixWorld(true);
