@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createScreen, makeCanvas, canvasTex } from './textures.js';
 import { aoBlob, makeCoin } from './objects.js';
+import { phys } from './lite.js';
 
 // ================= Laptop =================
 // A modern 16" laptop modelled in code at real proportions (35.6 × 24.8 cm body, 1.7 cm thick),
@@ -193,9 +194,9 @@ function grilleTex() {
 export function buildLaptop() {
   const group = new THREE.Group();
   // space black anodised aluminium
-  const alu = new THREE.MeshPhysicalMaterial({ color: 0x202125, metalness: 0.65, roughness: 0.38, clearcoat: 0.25, clearcoatRoughness: 0.35, envMapIntensity: 0.8 });
+  const alu = phys({ color: 0x202125, metalness: 0.65, roughness: 0.38, clearcoat: 0.25, clearcoatRoughness: 0.35, envMapIntensity: 0.8 });
   const aluLid = alu.clone();
-  const keyMat = new THREE.MeshPhysicalMaterial({ color: 0x0d0d0f, roughness: 0.55, metalness: 0.05, clearcoat: 0.2, clearcoatRoughness: 0.6 });
+  const keyMat = phys({ color: 0x0d0d0f, roughness: 0.55, metalness: 0.05, clearcoat: 0.2, clearcoatRoughness: 0.6 });
   const wellMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0c, roughness: 0.85 });
   const grillMat = new THREE.MeshBasicMaterial({ map: grilleTex(), transparent: true, opacity: 0.85, depthWrite: false });
 
@@ -300,8 +301,8 @@ export function buildLaptop() {
   }
 
   // trackpad (dark glass, flush with the deck) and the Touch ID button's ring
-  const padMat = new THREE.MeshPhysicalMaterial({ color: 0x111215, metalness: 0.2, roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.35, envMapIntensity: 0.3 });
-  const touchMat = new THREE.MeshPhysicalMaterial({ color: 0x3a3c41, metalness: 0.9, roughness: 0.3 });
+  const padMat = phys({ color: 0x111215, metalness: 0.2, roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.35, envMapIntensity: 0.3 });
+  const touchMat = phys({ color: 0x3a3c41, metalness: 0.9, roughness: 0.3 });
   const pad = new THREE.Group();
   const padD = 0.92, padW = 1.56, padZ = D / 2 - 0.13 - padD / 2;
   const padMesh = new THREE.Mesh(panel(padW, padD, 0.06), padMat);
@@ -324,7 +325,7 @@ export function buildLaptop() {
   lid.geometry.computeBoundingBox();
   lidPivot.add(lid);
   // black glass over the whole inner face of the lid
-  const bezelMat = new THREE.MeshPhysicalMaterial({ color: 0x050506, roughness: 0.1, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04 });
+  const bezelMat = phys({ color: 0x050506, roughness: 0.1, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04 });
   const bezel = new THREE.Mesh(panel(W - 0.05, LID_L - 0.05, CORNER - 0.03, true), bezelMat);
   bezel.position.set(0, 0.0025, LID_L / 2 - 0.035);
   lidPivot.add(bezel);
@@ -345,7 +346,7 @@ export function buildLaptop() {
   cam.rotation.x = Math.PI / 2; cam.position.set(0, 0.0015, scrTopZ + SCR_TOP / 2);
   lidPivot.add(cam);
   // glossy reflection layer on the glass
-  const glossMat = new THREE.MeshPhysicalMaterial({ transparent: true, opacity: 0.08, roughness: 0.05, metalness: 0, clearcoat: 1, color: 0xffffff });
+  const glossMat = phys({ transparent: true, opacity: 0.08, roughness: 0.05, metalness: 0, clearcoat: 1, color: 0xffffff });
   const gloss = new THREE.Mesh(scrGeo, glossMat);
   gloss.position.y = -0.001;
   lidPivot.add(gloss);

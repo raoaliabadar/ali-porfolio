@@ -1,5 +1,11 @@
 # Changes
 
+## 2026-12-05 (3): spreadsheet tunnel, profile photo, shorter footer, smoother phones
+- **Dive:** inside the laptop screen a window opens into a spreadsheet tunnel: walls of worksheet cells with grid lines, cell references, accounting words and a few selected cells, signs (Σ % ✓ Dr Cr) streaming out of the far end. Scrolling flies down it; then cream cells flip over from the far end outwards and tile the Toolkit page, and its heading, skills line and cards rise in. No figures in the tunnel.
+- **Photo:** round avatar on the right of the nav (ring draws itself after the loader). Clicking it opens a profile card that grows out of the avatar as a circle: photo, name, "Open to new opportunities", one line about the work, Email and LinkedIn. Escape, the close button or a click outside closes it. Photos live in `assets/raoali-*.webp` and are inlined by the build (`__ASSET:name__`).
+- **Footer:** contact block is about half as tall: heading and note on the left, email and buttons on the right (phones: one column, buttons in a 2 × 2 grid).
+- **Phones:** lower pixel ratio, standard instead of clearcoat materials (`src/lite.js`), all shaders compiled at load, the 3D canvas is not rendered while nothing 3D is in view, the laptop screen redraws at 20 fps, no live blur on the floating cards, tunnel words cached as images. Fixed: the laptop (showing the Toolkit) could stay visible behind the rest of the page.
+
 ## 2026-12-05 (2): the next page comes out of the laptop
 - As the view dives into the laptop screen, the Toolkit section opens inside it: a cream page grows from the centre over the dashboard and the heading, skills line and four cards build in (phones get a column layout). The screen then fills the window and the real Toolkit section slides up over it, so it reads as one page coming out of the laptop. The cream veil is gone.
 

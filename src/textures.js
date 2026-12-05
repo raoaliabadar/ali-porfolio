@@ -122,28 +122,158 @@ export function createScreen() {
     card: (i) => [NX + (i % 2) * 171, 380 + Math.floor(i / 2) * 186, 159, 172],
     cardType: { r: 18, pad: 14, n: [42, 52], tools: 16, title: [14, 86], list: [12, 108, 17] },
   };
+  // ---------- spreadsheet tunnel: the dive flies down a corridor whose walls are worksheet cells ----------
+  // Walls are drawn in one-point perspective: a point at depth d sits at scale s = 0.5 / d from the centre
+  // (s = 1 is the edge of the screen). Only words, cell names and signs: no figures, so nothing reads as a claim.
+  const TUN_WORDS = ['Debit', 'Credit', 'Balance', '=SUM(B2:B9)', 'Ledger', 'Journal', 'Reconciled ✓', 'Invoice', 'Paid', 'Cash flow',
+    'Accrual', 'Opening', 'Closing', 'Bank', 'Matched ✓', 'Expense', 'Payable', '=B4-C4', 'Receivable', 'Budget', 'Month-end', 'Posted'];
+  const SIGNS = ['Σ', '%', '+', '=', 'Dr', 'Cr', '✓', '÷', '×', '−'];
+  const COLS = 8, ROWS = 5, SP = 0.55, NEAR = 0.5;
+  // a point on wall w (0 top, 1 bottom, 2 left, 3 right); t runs -1..1 across the wall, s is the depth scale
+  const wallPt = (w, t, s, cx, cy) => {
+    const hw = W / 2, hh = H / 2;
+    if (w < 2) return [cx + t * hw * s, cy + (w ? 1 : -1) * hh * s];
+    return [cx + (w === 3 ? 1 : -1) * hw * s, cy + t * hh * s];
+  };
+  // words are rendered once at 64px and then drawn scaled: fillText at a new size every frame was the slow part
+  const glyphs = new Map();
+  document.fonts?.addEventListener('loadingdone', () => glyphs.clear()); // re-render once the web fonts arrive
+  function glyph(text, weight, face, color) {
+    const key = text + weight + face + color;
+    let c = glyphs.get(key);
+    if (!c) {
+      if (glyphs.size > 400) glyphs.clear();
+      const f = `${weight} 64px ${face}`;
+      g.font = f;
+      const w = Math.ceil(g.measureText(text).width) + 8;
+      const [cv, cg] = makeCanvas(w, 84);
+      cg.font = f; cg.fillStyle = color; cg.textAlign = 'center'; cg.textBaseline = 'middle';
+      cg.fillText(text, w / 2, 44);
+      glyphs.set(key, c = cv);
+    }
+    return c;
+  }
+  // draw a cached word centred at the current origin, `size` px tall (as a font size)
+  const stamp = (c, size) => { const k = size / 64; g.drawImage(c, (-c.width / 2) * k, -42 * k, c.width * k, 84 * k); };
+  function drawTunnel(z, time) {
+    const cx = W / 2 + Math.sin(time * 0.6) * 10, cy = H / 2 + Math.cos(time * 0.5) * 6; // a slight drift, like flying
+    // depth fog: paper near the viewer, glowing cream at the far end
+    const bg = g.createRadialGradient(cx, cy, 8, cx, cy, W * 0.62);
+    bg.addColorStop(0, '#fffaf0'); bg.addColorStop(0.16, '#f4ecdc'); bg.addColorStop(0.55, '#f7f1e6'); bg.addColorStop(1, '#fdfbf7');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const f = ((z % SP) + SP) % SP, base = Math.floor(z / SP);
+    const ring = (i) => NEAR + i * SP - f; // depth of the i-th row line ahead
+    // cells, far to near, so the near ones sit on top: selected cells, then their words
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let i = 14; i >= 0; i--) {
+      const d0 = Math.max(NEAR, ring(i)), d1 = ring(i + 1);
+      if (d1 <= NEAR) continue;
+      const s0 = NEAR / d0, s1 = NEAR / d1, sm = NEAR / ((d0 + d1) / 2), row = base + i;
+      for (let w = 0; w < 4; w++) {
+        const n = w < 2 ? COLS : ROWS;
+        for (let j = 0; j < n; j++) {
+          const h = hash(row * 1.3 + w * 17.1, j * 3.7 + w);
+          const t0 = -1 + (2 * j) / n, t1 = t0 + 2 / n;
+          if (h > 0.9) { // a selected cell, as in a worksheet: caramel tint and a firm border
+            const a = wallPt(w, t0, s0, cx, cy), b = wallPt(w, t1, s0, cx, cy), c = wallPt(w, t1, s1, cx, cy), e = wallPt(w, t0, s1, cx, cy);
+            g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineTo(...c); g.lineTo(...e); g.closePath();
+            g.fillStyle = `rgba(168,131,79,${0.2 * Math.min(1, sm * 1.4)})`; g.fill();
+            g.strokeStyle = `rgba(138,106,61,${0.85 * Math.min(1, sm * 1.4)})`; g.lineWidth = 3 * sm; g.stroke();
+          }
+          const fs = 30 * sm;
+          if (fs < (narrow ? 13 : 10) || h < 0.45) continue; // words too small to read are skipped (text is the costly part)
+          // the word lies on its wall: squashed across the depth direction
+          const [mx, my] = wallPt(w, (t0 + t1) / 2, sm, cx, cy);
+          if (narrow && Math.abs(mx - W / 2) > 300) continue; // phones only see a middle strip of the screen
+          const along = Math.abs(w < 2 ? (s0 - s1) * H / 2 : (s0 - s1) * W / 2);
+          const sq = Math.max(0.25, Math.min(1, along / (fs * 2)));
+          // some cells show their own reference (column letter + row), the rest a word from the books
+          const ref = h > 0.45 && h < 0.6;
+          const word = ref ? String.fromCharCode(65 + ((j + w * 3) % 8)) + row : TUN_WORDS[Math.floor(h * 997) % TUN_WORDS.length];
+          g.save(); g.translate(mx, my);
+          if (w < 2) g.scale(1, sq); else g.scale(sq, 1);
+          g.globalAlpha = Math.min(1, sm * 1.6) * (h > 0.9 ? 1 : 0.75);
+          stamp(glyph(word, h > 0.9 ? 700 : 500, ref ? SANS : SERIF, h > 0.9 ? C.green : ref ? C.mut : C.ink), fs);
+          g.restore();
+        }
+      }
+    }
+    g.globalAlpha = 1;
+    // grid: the row lines (rings) and the column lines running into the distance
+    g.lineWidth = 1.5;
+    for (let i = 0; i < 16; i++) {
+      const d = ring(i); if (d <= NEAR) continue;
+      const s = NEAR / d;
+      g.strokeStyle = `rgba(110,98,84,${Math.min(0.6, s * 0.9)})`;
+      g.strokeRect(cx - (W / 2) * s, cy - (H / 2) * s, W * s, H * s);
+    }
+    const far = NEAR / ring(16);
+    g.strokeStyle = 'rgba(110,98,84,0.4)';
+    g.beginPath();
+    for (let w = 0; w < 4; w++) {
+      const n = w < 2 ? COLS : ROWS;
+      for (let j = 0; j <= n; j++) {
+        const t = -1 + (2 * j) / n;
+        g.moveTo(...wallPt(w, t, 1.2, cx, cy)); g.lineTo(...wallPt(w, t, far, cx, cy));
+      }
+    }
+    g.stroke();
+    // signs stream out of the far end and fly past
+    for (let i = 0; i < 22; i++) {
+      const r = (time * 0.32 + z * 0.06 + hash(i, 4.2)) % 1, ang = hash(i, 9.1) * Math.PI * 2;
+      const dist = 18 * Math.pow(45, r), sz = 0.35 + r * 2.2;
+      g.save();
+      g.translate(cx + Math.cos(ang) * dist, cy + Math.sin(ang) * dist * 0.72); g.scale(sz, sz);
+      g.globalAlpha = Math.sin(Math.PI * r) * 0.55;
+      stamp(glyph(SIGNS[i % SIGNS.length], 600, SERIF, i % 3 ? C.ink : C.green), 40);
+      g.restore();
+    }
+    g.globalAlpha = 1;
+  }
+
+  // cream cells flip in from the far end outwards and tile the next page
+  const GC = 16, GR = 10;
+  function drawCells(pa) {
+    if (pa >= 1) { g.fillStyle = CREAM; g.fillRect(0, 0, W, H); return; } // every cell has landed
+    const cw = W / GC, ch = H / GR;
+    for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) {
+      const dx = (c + 0.5) / GC - 0.5, dy = (r + 0.5) / GR - 0.5;
+      const dn = Math.min(1, Math.hypot(dx, dy * 0.75) / 0.6) * 0.62 + hash(c, r) * 0.08;
+      const k = ease((pa - dn) / 0.3);
+      if (k <= 0) continue;
+      // each cell flips over on its horizontal axis (like a split-flap board), paper side first, then cream
+      const x = c * cw, h = ch * Math.abs(Math.cos(Math.PI * (1 - k))), y = r * ch + (ch - h) / 2;
+      g.fillStyle = k < 0.5 ? '#fdfbf7' : CREAM; g.fillRect(x, y, cw + 1, h + 1);
+      if (k < 1) { g.strokeStyle = `rgba(110,98,84,${0.45 * (1 - k)})`; g.lineWidth = 1.5; g.strokeRect(x + 0.75, y, cw - 1.5, h); }
+    }
+  }
+
   function drawPortal(p, time) {
     const L = narrow ? NARROW : WIDE;
-    // the opening: a rounded window growing from the centre, with a soft shadow round its edge
-    const o = ease(p / 0.45);
-    const w = 40 + (W + 80) * o, h = 26 + (H + 80) * o, x = (W - w) / 2, y = (H - h) / 2;
-    g.save();
-    g.fillStyle = `rgba(30,22,12,${0.28 * (1 - o)})`; g.fillRect(0, 0, W, H); // the dashboard dims behind it
-    g.shadowColor = 'rgba(40,30,16,0.35)'; g.shadowBlur = 60 * (1 - o) + 4;
-    g.fillStyle = CREAM; rr(g, x, y, w, h, 40 * (1 - o) + 4); g.fill();
-    g.restore();
-    g.save(); rr(g, x, y, w, h, 40 * (1 - o) + 4); g.clip();
+    // p 0 → 0.16: a window into the tunnel opens from the centre over the dashboard
+    // p 0 → 0.62: flying down the tunnel (scrolling flies faster); p 0.4 → 0.68: cells tile the page; then the content
+    const o = ease(p / 0.16), pa = (p - 0.4) / 0.26;
+    if (pa < 1) {
+      const w = 60 + W * o, h = 40 + H * o;
+      g.save();
+      g.fillStyle = `rgba(30,22,12,${0.25 * (1 - o)})`; g.fillRect(0, 0, W, H); // the dashboard dims behind it
+      rr(g, (W - w) / 2, (H - h) / 2, w, h, 36 * (1 - o)); g.clip();
+      drawTunnel(time * 0.45 + p * 10, time);
+      g.restore();
+    }
+    if (pa > 0) drawCells(pa);
+    if (pa < 1.15) return;
     const rise = (a, b) => { const k = ease((p - a) / (b - a)); return [k, (1 - k) * 46]; };
     g.textBaseline = 'alphabetic'; g.textAlign = 'left';
     // heading and intro line
-    let [k, dy] = rise(0.3, 0.6);
+    let [k, dy] = rise(0.7, 0.86);
     g.globalAlpha = k; g.fillStyle = C.ink; g.font = `600 ${L.head[2]}px ${SERIF}`;
     g.fillText('Toolkit.', L.head[0], L.head[1] + dy);
     const [ix, iy, iw, isz, ilh] = L.intro;
     g.font = `500 ${isz}px ${SANS}`; g.fillStyle = '#4a443b';
     wrap(INTRO, iw).forEach((ln, i) => g.fillText(ln, ix, iy + i * ilh + dy));
     // the skills line, sliding like the marquee on the page
-    [k, dy] = rise(0.42, 0.72);
+    [k, dy] = rise(0.76, 0.92);
     const [b0, b1, by, bsz] = L.band;
     g.globalAlpha = k; g.strokeStyle = 'rgba(29,26,22,0.12)'; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(0, b0); g.lineTo(W, b0); g.moveTo(0, b1); g.lineTo(W, b1); g.stroke();
@@ -153,10 +283,11 @@ export function createScreen() {
     // the four cards
     const T = L.cardType;
     CARDS.forEach(([n, title, tools], i) => {
-      [k, dy] = rise(0.52 + i * 0.07, 0.8 + i * 0.05);
+      [k, dy] = rise(0.8 + i * 0.04, 0.94 + i * 0.02);
       const [cx, cy0, cw, ch] = L.card(i), cy = cy0 + dy * 1.6, dark = i === 3;
       g.globalAlpha = k;
-      g.save(); g.shadowColor = 'rgba(40,30,16,0.18)'; g.shadowBlur = 30; g.shadowOffsetY = 14;
+      // canvas shadow blur is slow on phones; the narrow layout gets a short one
+      g.save(); g.shadowColor = 'rgba(40,30,16,0.18)'; g.shadowBlur = narrow ? 12 : 30; g.shadowOffsetY = narrow ? 6 : 14;
       g.fillStyle = dark ? '#1d1a16' : '#ffffff'; rr(g, cx, cy, cw, ch, T.r); g.fill(); g.restore();
       g.fillStyle = dark ? '#ffffff' : C.ink; g.font = `600 ${T.n[0]}px ${SERIF}`; g.fillText(n, cx + T.pad, cy + T.n[1]);
       const nw = g.measureText(n).width;
@@ -165,10 +296,11 @@ export function createScreen() {
       g.font = `500 ${T.list[0]}px ${SANS}`; g.fillStyle = dark ? '#d6d0c8' : '#4a443b';
       wrap(tools, cw - T.pad * 2).forEach((ln, j) => g.fillText(ln, cx + T.pad, cy + T.list[1] + j * T.list[2]));
     });
-    g.restore();
     g.globalAlpha = 1;
   }
   function draw(time, power, bootT, mode, modeT) {
+    // once the tunnel window has opened it covers the whole screen: don't draw the dashboard under it
+    if (portal >= 0.17 && power && bootT > BOOT_END + BOOT_OUT) { drawPortal(portal, time); tex.needsUpdate = true; return; }
     drawBase(time, power, bootT, mode, modeT);
     if (portal > 0 && power) { drawPortal(portal, time); tex.needsUpdate = true; }
   }

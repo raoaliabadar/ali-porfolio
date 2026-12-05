@@ -6,15 +6,20 @@ import { buildCalculator, CASM } from './objects.js';
 import { buildLaptop } from './laptop.js';
 import { Calculator } from './calc.js';
 import { initUI } from './ui.js';
+import { LITE } from './lite.js';
 
 gsap.registerPlugin(ScrollTrigger);
 gsap.ticker.lagSmoothing(0);
 
 // ---------------- renderer / scene ----------------
 const canvas = document.getElementById('webgl');
-const isMobile = () => window.innerWidth < 860;
+// the width is cached: reading innerWidth every frame after GSAP has written styles forces a layout
+let viewW = window.innerWidth;
+const isMobile = () => viewW < 860;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile() ? 1.6 : 2));
+// phones: a lower pixel ratio is the biggest single saving on the GPU, and hard to see at 3x screens
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, LITE ? 1.3 : 2));
+renderer.debug.checkShaderErrors = false; // built-in shaders only; the check stalls each first compile
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setClearColor(0x000000, 0);
 renderer.toneMapping = THREE.NeutralToneMapping;
@@ -234,7 +239,7 @@ function pick(ev) {
   const hit = raycaster.intersectObjects(calc3d.pickables, false)[0];
   return hit ? hit.object.userData.entry : null;
 }
-const isUI = (el) => el.closest && el.closest('a,button,input,textarea,.nav');
+const isUI = (el) => el.closest && el.closest('a,button,input,textarea,.nav,.me-card');
 function setHover(e) {
   if (hovered === e) return;
   if (hovered) gsap.to(hovered.mat, { emissiveIntensity: 0, duration: 0.2 });
@@ -253,7 +258,9 @@ window.addEventListener('pointermove', (e) => {
 });
 window.addEventListener('pointerdown', (e) => { if (!isUI(e.target)) { const en = pick(e); if (en) pressKey(en.key); } });
 const keyMap = { '/': '÷', '*': '×', x: '×', '-': '−', '+': '+', Enter: '=', '=': '=', Escape: 'C', c: 'C', '%': '%', '.': '.', Backspace: 'DEL' };
+const meCard = document.getElementById('meCard');
 window.addEventListener('keydown', (e) => {
+  if (meCard.open) return; // typing inside the profile card must not reach the name or the calculator
   if (asm.v < 0.04 && e.key.length === 1) laptop.pokeKey(e.key.toUpperCase()); // the name: that letter's key pops out
   if (!calcVisible()) return;
   const k = /^[0-9]$/.test(e.key) ? e.key : keyMap[e.key];
@@ -297,7 +304,12 @@ pose(P.cOn, P.cAbove, '#numbers', 'top 90%', 'top 10%', C);
 ScrollTrigger.addEventListener('refreshInit', layoutPoses);
 ScrollTrigger.refresh();
 
+// compile every shader now, with every part shown, so none compiles mid-scroll (that was a visible stall on phones)
+laptop.assemble(1); calc3d.assemble(1, 0, 1);
+renderer.compile(scene, camera);
+
 window.addEventListener('resize', () => {
+  viewW = window.innerWidth;
   camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
@@ -307,7 +319,8 @@ window.addEventListener('resize', () => {
 const asm = { v: -1 }, dive = { v: -1 };
 const W = {};
 let zoomAmt = 0;
-const skillsSec = document.getElementById('skills');
+// past this point the Toolkit section's top has reached the top of the window (no layout read per frame)
+const skillsTop = ScrollTrigger.create({ trigger: '#skills', start: 'top top', end: 'top top-=1' });
 const V = {};
 const VK = ['x', 'y', 'z', 'rx', 'ry', 'rz', 'ds', 'mx', 'my', 'ms'];
 const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
@@ -316,7 +329,9 @@ const follow = (o, target, dt) => {
   if (Math.abs(target - o.v) < 1e-4) o.v = target;
 };
 const seg = (a, s, e) => Math.min(1, Math.max(0, (a - s) / (e - s)));
-let screenLit = false, lastScreen = 0, bootAt = 0, lastT = 0, powered = false;
+let screenLit = false, lastScreen = 0, bootAt = 0, lastT = 0, powered = false, drawn = true;
+// each redraw re-uploads the 1280×832 screen texture; phones redraw it less often
+const SCREEN_FPS = LITE ? 20 : 30;
 function tick() {
   const t = clock.getElapsedTime();
   const mob = isMobile();
@@ -347,7 +362,8 @@ function tick() {
   const e = ease(Math.min(1, asm.v / 0.9));
   VK.forEach((k) => { V[k] = P.kit[k] + (lp[k] - P.kit[k]) * e; });
   // after the dive the screen (showing the Toolkit) fills the window until the real Toolkit section has slid up over it
-  lapPivot.visible = !(dive.v >= 1 && skillsSec.getBoundingClientRect().top <= 0);
+  // (keyed to the pin itself: the smoothed dive.v could stop just short of 1 on slow phones and leave the laptop showing)
+  lapPivot.visible = !(stepsPin.progress >= 1 && dive.v > 0.97 && skillsTop.progress > 0);
   apply(lapPivot, V, mob, (Math.sin(t * 1.1) * 0.04 - intro.v * 0.8) * (1 - zoomAmt));
   lapPivot.rotation.y += (mouse.sx * 0.2 + intro.v * 0.3) * (1 - zoomAmt);
   lapPivot.rotation.x += mouse.sy * 0.1 * (1 - zoomAmt);
@@ -356,14 +372,15 @@ function tick() {
   laptop.lidPivot.rotation.x = -lp.lid * 1.88 * open;
   lapPivot.updateMatrixWorld(true);
   // inside the screen the next section (Toolkit) opens and builds itself while the view dives in
-  laptop.screen.setPortal(seg(dive.v, 0.3, 0.72), mob);
+  // (starts as the view pushes in, so the spreadsheet tunnel is already running when the screen fills the window)
+  laptop.screen.setPortal(seg(dive.v, 0.2, 0.74), mob);
   // the screen powers on (and boots) once the lid is mostly open; skip drawing while off screen
   const on = open > 0.97 && intro.v < 0.6;
   if (on && !powered) bootAt = heroPin.progress < 1 ? t : t - 9; // the boot screen only plays in the hero
   powered = on;
   laptop.setBacklight(on ? Math.min(1, Math.max(0, (t - bootAt - 0.4) / 1.2)) : 0);
   const lapOnScreen = lapPivot.visible && Math.abs(mob ? V.my : V.y) < 9;
-  if ((open > 0.02 || on !== screenLit) && lapOnScreen && t - lastScreen > 1 / 30) {
+  if ((open > 0.02 || on !== screenLit) && lapOnScreen && t - lastScreen > 1 / SCREEN_FPS) {
     screenLit = on;
     laptop.screen.draw(t, on, t - bootAt, screenMode, t - modeStart);
     lastScreen = t;
@@ -387,7 +404,10 @@ function tick() {
     demoTo(Math.min(DEMO.length, Math.floor(seg(cAsm.v, ...CASM.type) * (DEMO.length + 0.999))));
   }
 
-  renderer.render(scene, camera);
+  // nothing 3D in view (Toolkit, work, numbers, contact): skip the GPU work, after one frame to clear the canvas
+  const show = lapOnScreen || Math.abs(mob ? C.my : C.y) < 6;
+  if (show || drawn) renderer.render(scene, camera);
+  drawn = show;
   requestAnimationFrame(tick);
 }
 tick();

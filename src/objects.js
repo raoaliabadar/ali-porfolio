@@ -5,6 +5,7 @@ import {
   makeCanvas, canvasTex,
 } from './textures.js';
 import { partGeometry, islands } from './model.js';
+import { phys } from './lite.js';
 
 const sh = (m, cast = true, recv = true) => { m.castShadow = cast; m.receiveShadow = recv; return m; };
 
@@ -55,8 +56,8 @@ export function buildCalculator() {
   const at = (v) => new THREE.Vector3(v.x * S, (v.y - MY) * S, (v.z - MZ) * S);
 
   // matte black, to match the space black laptop
-  const shell = new THREE.MeshPhysicalMaterial({ color: 0x141517, roughness: 0.72, clearcoat: 0.12, clearcoatRoughness: 0.5, envMapIntensity: 0.5 });
-  const trim = new THREE.MeshPhysicalMaterial({ color: 0x0e0f11, roughness: 0.65, clearcoat: 0.2 });
+  const shell = phys({ color: 0x141517, roughness: 0.72, clearcoat: 0.12, clearcoatRoughness: 0.5, envMapIntensity: 0.5 });
+  const trim = phys({ color: 0x0e0f11, roughness: 0.65, clearcoat: 0.2 });
   const body = sh(new THREE.Mesh(fit(partGeometry('calculator', 'Text:Main')), shell));
   inner.add(body); // first child: what the phone layout fits on screen
   body.geometry.computeBoundingBox();
@@ -84,7 +85,7 @@ export function buildCalculator() {
   const KEY_COL = { 'Text:ButtonType1': 0x34383d, 'Text:ButtonType2': 0xdfe3e1, 'Text:ButtonType3': 0x8a6a3d };
   const caps = [];
   Object.entries(KEY_COL).forEach(([name, col]) => {
-    const mat = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4 });
+    const mat = phys({ color: col, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4 });
     islands(partGeometry('calculator', name)).forEach((p) => (p.size.x > 0.15 ? caps : pieces).push({ ...p, mat, col }));
   });
   const cell = (c) => [
@@ -279,8 +280,8 @@ export function makeCoin() {
       .map(([x, y]) => new THREE.Vector2(x, y));
     coinParts = {
       T, geo: new THREE.LatheGeometry(prof, 64), face: new THREE.CircleGeometry(R - 0.04, 64),
-      gold: new THREE.MeshPhysicalMaterial({ color: 0xd9b25c, metalness: 1, roughness: 0.26, clearcoat: 0.2 }),
-      faceMat: new THREE.MeshPhysicalMaterial({ color: 0xd9b25c, metalness: 1, roughness: 0.3, bumpMap: coinBump(), bumpScale: 2.5 }),
+      gold: phys({ color: 0xd9b25c, metalness: 1, roughness: 0.26, clearcoat: 0.2 }),
+      faceMat: phys({ color: 0xd9b25c, metalness: 1, roughness: 0.3, bumpMap: coinBump(), bumpScale: 2.5 }),
     };
   }
   const { T, geo, face, gold, faceMat } = coinParts;
@@ -297,7 +298,7 @@ export function buildNotebook() {
   const [c, cx] = makeCanvas(256, 256);
   cx.fillStyle = '#2f4a3e'; cx.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 4000; i++) { cx.fillStyle = `rgba(0,0,0,${Math.random() * 0.12})`; cx.fillRect(Math.random() * 256, Math.random() * 256, 1.5, 1.5); }
-  const leather = new THREE.MeshPhysicalMaterial({ map: canvasTex(c), roughness: 0.75, sheen: 0.5, sheenColor: new THREE.Color(0x6f8f80) });
+  const leather = phys({ map: canvasTex(c), roughness: 0.75, sheen: 0.5, sheenColor: new THREE.Color(0x6f8f80) });
   const cover = sh(new THREE.Mesh(new RoundedBoxGeometry(1.75, 0.2, 2.45, 4, 0.05), leather));
   cover.position.y = 0.1; g.add(cover);
   const pages = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.15, 2.36), new THREE.MeshStandardMaterial({ color: 0xf2e9d6, roughness: 0.95 }));
@@ -308,7 +309,7 @@ export function buildNotebook() {
   ribbon.position.set(-0.3, 0.002, 1.4); g.add(ribbon);
   // pen
   const pen = new THREE.Group();
-  const black = new THREE.MeshPhysicalMaterial({ color: 0x0e0e10, roughness: 0.2, clearcoat: 1 });
+  const black = phys({ color: 0x0e0e10, roughness: 0.2, clearcoat: 1 });
   const goldM = new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 1, roughness: 0.25 });
   const barrel = sh(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 1.2, 32), black)); pen.add(barrel);
   const capRing = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.047, 0.05, 32), goldM); capRing.position.y = 0.2; pen.add(capRing);
@@ -323,7 +324,7 @@ export function buildNotebook() {
 // ================= AI glass orb =================
 export function buildOrb() {
   const group = new THREE.Group();
-  const glass = new THREE.Mesh(new THREE.SphereGeometry(0.48, 64, 64), new THREE.MeshPhysicalMaterial({
+  const glass = new THREE.Mesh(new THREE.SphereGeometry(0.48, 64, 64), phys({
     color: 0xf8f1e6, roughness: 0.12, metalness: 0.05, iridescence: 1, sheen: 1, sheenColor: new THREE.Color(0xf0c9a8),
     iridescenceIOR: 1.6, iridescenceThicknessRange: [250, 800], clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.3,
   }));
@@ -352,7 +353,7 @@ export function buildPanels() {
   const defs = [['bars', -2.6, 2.5, -1.4, 0.35], ['line', 0, 3.3, -2.0, 0], ['donut', 2.6, 2.5, -1.4, -0.35]];
   const items = defs.map(([k, x, y, z, ry]) => {
     const p = new THREE.Group();
-    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xfffcf6, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2, transparent: true, opacity: 0 });
+    const glassMat = phys({ color: 0xfffcf6, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2, transparent: true, opacity: 0 });
     const glass = new THREE.Mesh(new RoundedBoxGeometry(2.2, 1.38, 0.05, 4, 0.025), glassMat);
     glass.castShadow = true; p.add(glass);
     const chartMat = new THREE.MeshBasicMaterial({ map: chartCardTexture(k), transparent: true, opacity: 0, depthWrite: false });

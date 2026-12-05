@@ -9,7 +9,10 @@ export async function bundle({ minify = true, inject = '' } = {}) {
     format: 'iife', write: false, target: 'es2020', logLevel: 'warning',
   });
   const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+  // __ASSET:name.webp__ in the template becomes that file from assets/ as a data URI, so the page stays one file
   const html = fs.readFileSync('src/template.html', 'utf8')
+    .replace(/__ASSET:([\w.-]+\.(webp|jpg|png))__/g, (_, f, ext) =>
+      `data:image/${ext === 'jpg' ? 'jpeg' : ext};base64,${fs.readFileSync(`assets/${f}`).toString('base64')}`)
     .replace('/*__BUNDLE__*/', () => js)
     .replace('</body>', () => inject + '</body>');
   fs.mkdirSync('dist', { recursive: true });
