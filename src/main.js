@@ -143,11 +143,9 @@ function layoutPoses() {
   const hero = document.getElementById('hero'), steps = document.getElementById('steps');
   const nav = 74;
   if (!mob) {
-    // hero: centred between the nav and the headline / intro text
+    // hero: left of the photo + intro column, where the keys spell the name
     const kn = rel(hero.querySelector('.kname'), hero), side = rel(hero.querySelector('.hero-side'), hero);
-    const bottom = side.top - 28;
-    const w = Math.min(vw * 0.5, 760);
-    const heroBand = { x0: vw / 2 - w / 2, x1: vw / 2 + w / 2, y0: nav + 16, y1: bottom };
+    const heroBand = { x0: kn.left, x1: side.left - 40, y0: nav + 16, y1: vh * 0.86 };
     fitLaptop(P.hero, heroBand, false, 1.35);
     // steps: right of the list, fully on screen
     const list = rel(steps.querySelector('.steps-list'), steps);
@@ -157,7 +155,7 @@ function layoutPoses() {
     Object.assign(P.enter, P.up);
     layoutDive(vw, vh, false);
   } else {
-    const badge = rel(hero.querySelector('.badge'), hero);
+    const badge = rel(hero.querySelector('.hero-photo'), hero); // the photo card is the first thing under the name on phones
     const heroBand = { x0: vw * 0.05, x1: vw * 0.95, y0: 66, y1: badge.top - 18 };
     fitLaptop(P.hero, heroBand, true, 0.75);
     const list = rel(steps.querySelector('.steps-list'), steps);
@@ -239,7 +237,7 @@ function pick(ev) {
   const hit = raycaster.intersectObjects(calc3d.pickables, false)[0];
   return hit ? hit.object.userData.entry : null;
 }
-const isUI = (el) => el.closest && el.closest('a,button,input,textarea,.nav,.me-card');
+const isUI = (el) => el.closest && el.closest('a,button,input,label,textarea,.nav,.me-card,.cv-gen');
 function setHover(e) {
   if (hovered === e) return;
   if (hovered) gsap.to(hovered.mat, { emissiveIntensity: 0, duration: 0.2 });
@@ -258,9 +256,9 @@ window.addEventListener('pointermove', (e) => {
 });
 window.addEventListener('pointerdown', (e) => { if (!isUI(e.target)) { const en = pick(e); if (en) pressKey(en.key); } });
 const keyMap = { '/': '÷', '*': '×', x: '×', '-': '−', '+': '+', Enter: '=', '=': '=', Escape: 'C', c: 'C', '%': '%', '.': '.', Backspace: 'DEL' };
-const meCard = document.getElementById('meCard');
+const meCard = document.getElementById('meCard'), cvGen = document.getElementById('cvGen');
 window.addEventListener('keydown', (e) => {
-  if (meCard.open) return; // typing inside the profile card must not reach the name or the calculator
+  if (meCard.open || cvGen.open) return; // typing inside a dialog must not reach the name or the calculator
   if (asm.v < 0.04 && e.key.length === 1) laptop.pokeKey(e.key.toUpperCase()); // the name: that letter's key pops out
   if (!calcVisible()) return;
   const k = /^[0-9]$/.test(e.key) ? e.key : keyMap[e.key];

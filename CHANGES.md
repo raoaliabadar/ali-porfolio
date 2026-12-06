@@ -1,5 +1,9 @@
 # Changes
 
+## 2026-12-06: photo in the hero, CV builder
+- **Hero photo:** the portrait now sits in the hero above the intro text, with the name on a white plate. The 3D keys and the laptop moved left to make room. Phones: a short card under the name (portrait left, status + name right), which replaces the top badge there.
+- **CV builder:** "Get my CV" in the nav opens a dialog: visitors tick the sections (contact, summary, experience, accounting skills, software, education, photo), pick Classic or Cream, see an A4 preview, and download `Rao-Ali-Badar-CV.pdf`. Content comes from Ali's CV (`src/cv.js`), name as on the site. jsPDF 2.5.1 is loaded from cdnjs only when Download is pressed.
+
 ## 2026-12-05 (3): spreadsheet tunnel, profile photo, shorter footer, smoother phones
 - **Dive:** inside the laptop screen a window opens into a spreadsheet tunnel: walls of worksheet cells with grid lines, cell references, accounting words and a few selected cells, signs (Σ % ✓ Dr Cr) streaming out of the far end. Scrolling flies down it; then cream cells flip over from the far end outwards and tile the Toolkit page, and its heading, skills line and cards rise in. No figures in the tunnel.
 - **Photo:** round avatar on the right of the nav (ring draws itself after the loader). Clicking it opens a profile card that grows out of the avatar as a circle: photo, name, "Open to new opportunities", one line about the work, Email and LinkedIn. Escape, the close button or a click outside closes it. Photos live in `assets/raoali-*.webp` and are inlined by the build (`__ASSET:name__`).

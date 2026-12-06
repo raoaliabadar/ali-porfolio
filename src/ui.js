@@ -1,6 +1,7 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
+import { initCV } from './cv.js';
 
 export function initUI({ onReady, pressKey, setMode }) {
   // ---------- smooth scroll (Lenis) wired into ScrollTrigger ----------
@@ -72,6 +73,8 @@ export function initUI({ onReady, pressKey, setMode }) {
   card.querySelector('.mc-x').addEventListener('click', closeCard);
   card.addEventListener('cancel', (e) => { e.preventDefault(); closeCard(); }); // Escape: animate out instead of vanishing
   card.addEventListener('click', (e) => { if (e.target === card) closeCard(); }); // click on the dimmed page
+
+  initCV(lenis);
 
   // ---------- page progress line ----------
   gsap.to('.progress', { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: 0.3 } });
