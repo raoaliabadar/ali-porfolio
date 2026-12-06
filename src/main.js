@@ -143,9 +143,9 @@ function layoutPoses() {
   const hero = document.getElementById('hero'), steps = document.getElementById('steps');
   const nav = 74;
   if (!mob) {
-    // hero: left of the photo + intro column, where the keys spell the name
+    // hero: right of the photo + intro column, where the keys spell the name
     const kn = rel(hero.querySelector('.kname'), hero), side = rel(hero.querySelector('.hero-side'), hero);
-    const heroBand = { x0: kn.left, x1: side.left - 40, y0: nav + 16, y1: vh * 0.86 };
+    const heroBand = { x0: side.right + 40, x1: kn.right, y0: nav + 16, y1: vh * 0.86 };
     fitLaptop(P.hero, heroBand, false, 1.35);
     // steps: right of the list, fully on screen
     const list = rel(steps.querySelector('.steps-list'), steps);

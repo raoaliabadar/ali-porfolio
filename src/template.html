@@ -93,9 +93,9 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
 .hero h1{font-size:clamp(58px,9.4vw,164px);line-height:.88;font-weight:600}
 /* the name spelled in 3D keys is fitted into this box, in the middle of the hero */
 .hero{position:relative}
-/* desktop: the keys sit left so the photo column on the right stays clear */
-.kname{position:absolute;left:5vw;top:45%;transform:translateY(-50%);width:min(calc(90vw - 400px),900px);aspect-ratio:34/7;pointer-events:none}
-.hero-side{margin-left:auto}
+/* desktop: photo + intro column on the left, the keys (and the laptop they build) on the right */
+.kname{position:absolute;right:5vw;top:45%;transform:translateY(-50%);width:min(calc(90vw - 400px),900px);aspect-ratio:34/7;pointer-events:none}
+.hero-side{margin-right:auto}
 .hero-side{max-width:330px;padding-bottom:12px}
 .hero-side p{font:500 17px/1.5 var(--body);color:var(--ink2);margin-bottom:22px}
 .hero-side b{color:var(--ink)}
@@ -281,7 +281,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
   .sec-head{flex-direction:column;align-items:flex-start}
   .skill-grid{grid-template-columns:1fr 1fr}
   .hero .badge{position:static;align-self:flex-start;margin-bottom:18px}
-  .kname{left:50%;transform:translate(-50%,-50%);width:86vw;top:31%}.hero-side{margin-left:0;max-width:none;width:100%}
+  .kname{left:50%;right:auto;transform:translate(-50%,-50%);width:86vw;top:31%}.hero-side{margin-left:0;max-width:none;width:100%}
   /* phones: the photo becomes a short card (portrait left, status + name right) and takes over the badge's job */
   .hero .badge{display:none}
   .hero-photo{display:grid;grid-template-columns:96px 1fr;align-items:center;height:124px;margin-bottom:18px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 14px 30px -20px rgba(40,30,16,.4)}

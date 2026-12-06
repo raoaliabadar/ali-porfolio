@@ -1,5 +1,8 @@
 # Changes
 
+## 2026-12-07: hero sides swapped
+- Desktop hero: photo + intro column now on the left, the 3D keys and the laptop they build on the right (phones unchanged).
+
 ## 2026-12-06: photo in the hero, CV builder
 - **Hero photo:** the portrait now sits in the hero above the intro text, with the name on a white plate. The 3D keys and the laptop moved left to make room. Phones: a short card under the name (portrait left, status + name right), which replaces the top badge there.
 - **CV builder:** "Get my CV" in the nav opens a dialog: visitors tick the sections (contact, summary, experience, accounting skills, software, education, photo), pick Classic or Cream, see an A4 preview, and download `Rao-Ali-Badar-CV.pdf`. Content comes from Ali's CV (`src/cv.js`), name as on the site. jsPDF 2.5.1 is loaded from cdnjs only when Download is pressed.
