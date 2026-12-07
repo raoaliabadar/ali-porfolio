@@ -1,5 +1,8 @@
 # Changes
 
+## 2026-12-07 (4): no photo in the nav
+- Removed the round photo on the right of the nav and the profile card it opened. The nav now ends with "Get my CV" and "Email me"; the photo stays in the hero.
+
 ## 2026-12-07 (3): cropped photo, no caption
 - Hero photo cropped to a 4:5 head-to-waist portrait (`assets/raoali-hero.webp`, 640×800), so less grey background shows above and beside him. The CV photo now crops from the centre to 3:4.
 - The caption next to the photo on phones ("Open to new opportunities" / "Accounting & Finance graduate") is gone; phones show the photo alone (136px wide, 96px on short phones).

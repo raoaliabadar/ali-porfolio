@@ -28,7 +28,6 @@ export function initUI({ onReady, pressKey, setMode }) {
       onReady();
       gsap.from('.hero .reveal', { y: 30, opacity: 0, duration: 1, stagger: 0.1, ease: 'power3.out', delay: 0.9 });
       gsap.from('.nav > *', { y: -24, opacity: 0, duration: 0.9, stagger: 0.08, delay: 0.8, ease: 'power3.out', clearProps: 'transform' });
-      gsap.to('.me-ring circle', { strokeDashoffset: 0, duration: 1.4, delay: 1.4, ease: 'power2.inOut' });
     },
   });
 
@@ -37,42 +36,6 @@ export function initUI({ onReady, pressKey, setMode }) {
   const navBar = (y) => nav.classList.toggle('scrolled', y > 40);
   lenis.on('scroll', ({ scroll }) => navBar(scroll));
   navBar(window.scrollY);
-
-  // ---------- profile card: grows out of the avatar as a circle, the photo settles, the name rises ----------
-  const me = document.querySelector('.me'), card = document.getElementById('meCard');
-  const cin = card.querySelector('.mc-in');
-  let cardTl = null;
-  // circle centre = the avatar's centre, in the card's own coordinates
-  const fromAvatar = () => {
-    const a = me.getBoundingClientRect(), c = cin.getBoundingClientRect();
-    const x = a.left + a.width / 2 - c.left, y = a.top + a.height / 2 - c.top;
-    const r = Math.hypot(Math.max(x, c.width - x), Math.max(y, c.height - y));
-    return { x, y, r, r0: a.width / 2 };
-  };
-  const openCard = () => {
-    if (card.open) return;
-    card.showModal(); lenis.stop();
-    const { x, y, r, r0 } = fromAvatar();
-    cardTl?.kill();
-    cardTl = gsap.timeline()
-      .fromTo(cin, { clipPath: `circle(${r0}px at ${x}px ${y}px)` }, { clipPath: `circle(${r}px at ${x}px ${y}px)`, duration: 0.85, ease: 'power4.inOut', clearProps: 'clipPath' }) // cleared so the shadow isn't cut by the circle
-      .fromTo(card.querySelector('.mc-photo img'), { scale: 1.3 }, { scale: 1, duration: 1.3, ease: 'power3.out' }, 0.1)
-      .fromTo(card.querySelectorAll('.mask > span'), { yPercent: 105 }, { yPercent: 0, duration: 0.9, stagger: 0.08, ease: 'power4.out' }, 0.35)
-      .fromTo(card.querySelectorAll('.mc-status, .mc-role, .mc-acts'), { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, stagger: 0.07, ease: 'power3.out' }, 0.45);
-  };
-  const closeCard = () => {
-    if (!card.open) return;
-    const { x, y, r0 } = fromAvatar();
-    cardTl?.kill();
-    cardTl = gsap.to(cin, {
-      clipPath: `circle(${r0}px at ${x}px ${y}px)`, duration: 0.55, ease: 'power3.inOut',
-      onComplete: () => { card.close(); gsap.set(cin, { clearProps: 'clipPath' }); lenis.start(); },
-    });
-  };
-  me.addEventListener('click', openCard);
-  card.querySelector('.mc-x').addEventListener('click', closeCard);
-  card.addEventListener('cancel', (e) => { e.preventDefault(); closeCard(); }); // Escape: animate out instead of vanishing
-  card.addEventListener('click', (e) => { if (e.target === card) closeCard(); }); // click on the dimmed page
 
   initCV(lenis);
 

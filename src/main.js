@@ -237,7 +237,7 @@ function pick(ev) {
   const hit = raycaster.intersectObjects(calc3d.pickables, false)[0];
   return hit ? hit.object.userData.entry : null;
 }
-const isUI = (el) => el.closest && el.closest('a,button,input,label,textarea,.nav,.me-card,.cv-gen');
+const isUI = (el) => el.closest && el.closest('a,button,input,label,textarea,.nav,.cv-gen');
 function setHover(e) {
   if (hovered === e) return;
   if (hovered) gsap.to(hovered.mat, { emissiveIntensity: 0, duration: 0.2 });
@@ -256,9 +256,9 @@ window.addEventListener('pointermove', (e) => {
 });
 window.addEventListener('pointerdown', (e) => { if (!isUI(e.target)) { const en = pick(e); if (en) pressKey(en.key); } });
 const keyMap = { '/': '÷', '*': '×', x: '×', '-': '−', '+': '+', Enter: '=', '=': '=', Escape: 'C', c: 'C', '%': '%', '.': '.', Backspace: 'DEL' };
-const meCard = document.getElementById('meCard'), cvGen = document.getElementById('cvGen');
+const cvGen = document.getElementById('cvGen');
 window.addEventListener('keydown', (e) => {
-  if (meCard.open || cvGen.open) return; // typing inside a dialog must not reach the name or the calculator
+  if (cvGen.open) return; // typing inside a dialog must not reach the name or the calculator
   if (asm.v < 0.04 && e.key.length === 1) laptop.pokeKey(e.key.toUpperCase()); // the name: that letter's key pops out
   if (!calcVisible()) return;
   const k = /^[0-9]$/.test(e.key) ? e.key : keyMap[e.key];
