@@ -1,5 +1,10 @@
 # Changes
 
+## 2026-12-07 (2): whole photo, hero waits for the laptop
+- Hero photo: the whole portrait, uncropped (`assets/raoali-hero.webp`, 2:3), with no name plate over it. Phones: the card shows the whole portrait next to the status line.
+- The page holds at the end of the hero until the laptop is built and its boot screen has finished (about 4 s after the lid opens), then scrolling is free for the rest of the visit. Nav links are never held.
+- Overlap check (text boxes at 7 widths, 16 scroll stops, plus screenshots of the 3D sections): no overlapping text. Short phones get a smaller photo card so the laptop has room above it.
+
 ## 2026-12-07: hero sides swapped
 - Desktop hero: photo + intro column now on the left, the 3D keys and the laptop they build on the right (phones unchanged).
 

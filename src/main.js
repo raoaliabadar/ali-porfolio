@@ -327,7 +327,9 @@ const follow = (o, target, dt) => {
   if (Math.abs(target - o.v) < 1e-4) o.v = target;
 };
 const seg = (a, s, e) => Math.min(1, Math.max(0, (a - s) / (e - s)));
-let screenLit = false, lastScreen = 0, bootAt = 0, lastT = 0, powered = false, drawn = true;
+let screenLit = false, lastScreen = 0, bootAt = 0, lastT = 0, powered = false, drawn = true, heroDone = false;
+const BOOT_DONE = 4;
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-goto]')) heroDone = true; }, true); // nav jumps are never held
 // each redraw re-uploads the 1280×832 screen texture; phones redraw it less often
 const SCREEN_FPS = LITE ? 20 : 30;
 function tick() {
@@ -376,6 +378,15 @@ function tick() {
   const on = open > 0.97 && intro.v < 0.6;
   if (on && !powered) bootAt = heroPin.progress < 1 ? t : t - 9; // the boot screen only plays in the hero
   powered = on;
+  // the page waits at the end of the hero until the laptop is built and its boot screen has played out
+  // (boot = 3.3 s + 0.6 s slide away, see textures.js); after that, or after a nav link, scrolling is free for good
+  if (!heroDone) {
+    if (on && t - bootAt > BOOT_DONE) heroDone = true;
+    else {
+      const lim = heroPin.end - 2, ln = window.__lenis;
+      if (ln && ln.scroll > lim) ln.scrollTo(lim, { immediate: true, force: true });
+    }
+  }
   laptop.setBacklight(on ? Math.min(1, Math.max(0, (t - bootAt - 0.4) / 1.2)) : 0);
   const lapOnScreen = lapPivot.visible && Math.abs(mob ? V.my : V.y) < 9;
   if ((open > 0.02 || on !== screenLit) && lapOnScreen && t - lastScreen > 1 / SCREEN_FPS) {
