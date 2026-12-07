@@ -79,7 +79,7 @@ export function initCV(lenis) {
   // the photo as a 3:4 JPEG (jsPDF takes JPEG/PNG, the page ships WebP)
   const photoJPG = () => new Promise((res) => {
     const im = new Image();
-    im.onload = () => { const c = document.createElement('canvas'); c.width = 360; c.height = 480; const sh = Math.min(im.height, im.width * 4 / 3); c.getContext('2d').drawImage(im, 0, im.height * 0.04, im.width, sh, 0, 0, 360, 480); res(c.toDataURL('image/jpeg', 0.9)); };
+    im.onload = () => { const c = document.createElement('canvas'); c.width = 360; c.height = 480; const sw = Math.min(im.width, im.height * 3 / 4); c.getContext('2d').drawImage(im, (im.width - sw) / 2, 0, sw, sw * 4 / 3, 0, 0, 360, 480); res(c.toDataURL('image/jpeg', 0.9)); };
     im.onerror = () => res(null);
     im.src = photoSrc;
   });

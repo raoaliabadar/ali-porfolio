@@ -1,5 +1,9 @@
 # Changes
 
+## 2026-12-07 (3): cropped photo, no caption
+- Hero photo cropped to a 4:5 head-to-waist portrait (`assets/raoali-hero.webp`, 640×800), so less grey background shows above and beside him. The CV photo now crops from the centre to 3:4.
+- The caption next to the photo on phones ("Open to new opportunities" / "Accounting & Finance graduate") is gone; phones show the photo alone (136px wide, 96px on short phones).
+
 ## 2026-12-07 (2): whole photo, hero waits for the laptop
 - Hero photo: the whole portrait, uncropped (`assets/raoali-hero.webp`, 2:3), with no name plate over it. Phones: the card shows the whole portrait next to the status line.
 - The page holds at the end of the hero until the laptop is built and its boot screen has finished (about 4 s after the lid opens), then scrolling is free for the rest of the visit. Nav links are never held.

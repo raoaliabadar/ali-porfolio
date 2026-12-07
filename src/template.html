@@ -100,10 +100,8 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
 .hero-side p{font:500 17px/1.5 var(--body);color:var(--ink2);margin-bottom:22px}
 .hero-side b{color:var(--ink)}
 /* hero photo: the whole portrait, uncropped (2:3), above the intro */
-.hero-photo{position:relative;margin:0 0 22px;height:clamp(220px,40vh,400px);aspect-ratio:2/3;border-radius:24px;overflow:hidden;background:#7c7d81;box-shadow:0 30px 60px -34px rgba(40,30,16,.55)}
-.hero-photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
-.hero-photo figcaption{display:none}
-.hp-status{display:none}
+.hero-photo{position:relative;margin:0 0 22px;height:clamp(220px,42vh,400px);aspect-ratio:4/5;border-radius:24px;overflow:hidden;background:#7c7d81;box-shadow:0 30px 60px -34px rgba(40,30,16,.55)}
+.hero-photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
 /* CV builder button in the nav */
 .cv-btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(29,26,22,.2);background:rgba(255,255,255,.75);color:var(--ink);font:600 14px var(--body);cursor:pointer;transition:background .25s,color .25s,border-color .25s}
 .cv-btn:hover{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -282,12 +280,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
   .kname{left:50%;right:auto;transform:translate(-50%,-50%);width:86vw;top:31%}.hero-side{margin-left:0;max-width:none;width:100%}
   /* phones: the photo becomes a short card (whole portrait left, status right) and takes over the badge's job */
   .hero .badge{display:none}
-  .hero-photo{display:grid;grid-template-columns:104px 1fr;align-items:center;height:auto;aspect-ratio:auto;margin-bottom:18px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 14px 30px -20px rgba(40,30,16,.4)}
-  .hero-photo img{width:104px;height:156px;background:#7c7d81}
-  .hero-photo figcaption{display:flex;flex-direction:column;gap:4px;padding:0 16px}
-  .hero-photo figcaption small{font:500 15px/1.4 var(--body);color:var(--ink2)}
-  .hp-status{display:flex;gap:8px;align-items:center;font:600 12px var(--body);color:var(--ink2);margin-bottom:4px}
-  .hp-status i{width:8px;height:8px;border-radius:50%;background:#2fbf71}
+  .hero-photo{height:auto;width:136px;margin-bottom:18px;border-radius:20px}
   .hero-side p{font-size:16px;margin-bottom:18px}
   .cv-btn{height:40px;padding:0 14px;font-size:13.5px}
   .nav-end{gap:10px}
@@ -330,8 +323,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
 }
 /* short phones: a smaller photo card leaves the laptop room to build above it */
 @media (max-width:860px) and (max-height:720px){
-  .hero-photo{grid-template-columns:72px 1fr;margin-bottom:14px}.hero-photo img{width:72px;height:108px}
-  .hero-photo figcaption small{font-size:14px}
+  .hero-photo{width:96px;margin-bottom:14px;border-radius:16px}
   .hero-side p{font-size:15px;margin-bottom:14px}
 }
 /* short phones: not enough room above and below the heading for four cards */
@@ -431,8 +423,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
       <div class="kname" aria-hidden="true"></div>
       <div class="hero-side reveal">
         <figure class="hero-photo">
-          <img src="__ASSET:raoali-hero.webp__" width="600" height="900" alt="Rao Ali Badar in a black suit" />
-          <figcaption><span class="hp-status"><i aria-hidden="true"></i>Open to new opportunities</span><small>Accounting &amp; Finance graduate</small></figcaption>
+          <img src="__ASSET:raoali-hero.webp__" width="640" height="800" alt="Rao Ali Badar in a black suit" />
         </figure>
         <p>Accounting &amp; Finance graduate from Pakistan. I keep <b>the numbers accurate and the records organised</b>: bank reconciliations, the general ledger, invoices and payments.</p>
         <a class="btn" href="#contact" data-goto="#contact">Contact details</a>
