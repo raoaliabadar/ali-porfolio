@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createScreen, makeCanvas, canvasTex } from './textures.js';
-import { aoBlob, makeCoin } from './objects.js';
+import { aoBlob } from './objects.js';
+import { buildDeskProps } from './desk.js';
 import { phys } from './lite.js';
 
 // ================= Laptop =================
@@ -25,7 +26,7 @@ const seeded = (seed) => () => {
 // assembly timeline, as fractions of a. At a = 0 the keyboard keys spell the name, standing up and facing
 // the viewer; then they fly off the letters into their slots on the keyboard while the laptop builds round them.
 export const ASM = {
-  keys: [0.04, 0.5], keyDur: 0.17, deck: [0.1, 0.32], pad: [0.42, 0.56], lid: [0.46, 0.72], coins: [0.8, 0.98],
+  keys: [0.04, 0.5], keyDur: 0.17, deck: [0.1, 0.32], pad: [0.42, 0.56], lid: [0.46, 0.72], props: [0.78, 0.95],
 };
 // where the parts come in from (laptop units)
 const ENTER = { deck: -0.55, padY: 0.3, padZ: 0.65, lidY: 0.4, lidZ: -0.45 };
@@ -351,46 +352,9 @@ export function buildLaptop() {
   gloss.position.y = -0.001;
   lidPivot.add(gloss);
 
-  // ---------- coin stacks on the desk beside the laptop (real-world size: ~2.5 cm coins) ----------
-  const coinScale = 0.85, coinH = 0.05 * coinScale * 0.96;
-  const stacks = [[2.2, 0.55, 7], [2.62, 0.02, 4], [2.24, -0.42, 2], [-2.22, 0.6, 5], [-2.58, 0.12, 2]];
-  const coinRnd = seeded(77);
-  const coins = [];
-  // a soft four-point glint, shown on a top coin when it catches the light
-  const [gc, gg] = makeCanvas(128, 128);
-  const glow = gg.createRadialGradient(64, 64, 0, 64, 64, 64);
-  glow.addColorStop(0, 'rgba(255,250,225,1)'); glow.addColorStop(0.12, 'rgba(255,236,170,0.75)'); glow.addColorStop(0.4, 'rgba(255,220,140,0)');
-  gg.fillStyle = glow; gg.fillRect(0, 0, 128, 128);
-  gg.fillStyle = 'rgba(255,248,220,0.9)';
-  [[64, 2, 64, 126, 3], [2, 64, 126, 64, 3]].forEach(([x0, y0, x1, y1, w]) => {
-    gg.beginPath();
-    if (x0 === x1) { gg.moveTo(64, y0); gg.lineTo(64 + w, 64); gg.lineTo(64, y1); gg.lineTo(64 - w, 64); }
-    else { gg.moveTo(x0, 64); gg.lineTo(64, 64 - w); gg.lineTo(x1, 64); gg.lineTo(64, 64 + w); }
-    gg.closePath(); gg.fill();
-  });
-  const glintMat = new THREE.SpriteMaterial({ map: canvasTex(gc), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 });
-  stacks.forEach(([sx, sz, n], si) => {
-    for (let i = 0; i < n; i++) {
-      const c = makeCoin();
-      c.scale.setScalar(coinScale);
-      c.userData.home = new THREE.Vector3(sx + (coinRnd() - 0.5) * 0.03, i * coinH, sz + (coinRnd() - 0.5) * 0.03);
-      c.userData.ry = coinRnd() * 6.283;
-      c.userData.level = i;
-      c.userData.spin = 2 + (i % 2); // half-turns while falling
-      if (i === n - 1) {
-        // the top coin of each stack flips now and then, at its own time
-        c.userData.top = true; c.userData.flipPh = 2 + si * 0.9;
-        const s = new THREE.Sprite(glintMat.clone());
-        s.scale.setScalar(0.42);
-        c.userData.glint = s; group.add(s);
-      }
-      group.add(c); coins.push(c);
-    }
-  });
-  const FLIP_CYCLE = 6.5, FLIP = 1.1, WOBBLE = 0.6;
-  // drop order: bottom layer of every stack first, then the next layer up
-  [...coins].sort((p, q) => p.userData.level - q.userData.level || p.userData.home.x - q.userData.home.x)
-    .forEach((c, i, arr) => { c.userData.delay = ASM.coins[0] + (i / (arr.length - 1)) * (ASM.coins[1] - ASM.coins[0] - 0.05); });
+  // ---------- desk props beside the laptop: invoice + rubber stamp, bar chart ----------
+  const props = buildDeskProps();
+  group.add(props.group);
 
   // ---------- assembly ----------
   let keysSettled = false;
@@ -471,44 +435,7 @@ export function buildLaptop() {
     lidMount.rotation.x = -LID_STAND * (1 - fl) + (click > 0 && click < 1 ? Math.sin(click * Math.PI * 2) * 0.035 * (1 - click) : 0);
     lidMount.visible = fl > 0.002; fadeLid(Math.min(1, fl * 5));
 
-    coins.forEach((c) => {
-      const u = c.userData, p = seg(a, u.delay, u.delay + 0.05);
-      c.visible = p > 0;
-      if (u.glint) u.glint.visible = c.visible;
-      if (!c.visible) return;
-      // falls, speeding up, turning over like a tossed coin
-      c.position.copy(u.home); c.position.y += 1.1 * (1 - p * p);
-      let rx = (1 - p) * Math.PI * u.spin, rz = (1 - p) * 0.4, glint = 0;
-      // lands with a small bounce and a wobble that dies out
-      const b = seg(a, u.delay + 0.05, u.delay + 0.1);
-      if (p >= 1 && b < 1) {
-        c.position.y += Math.abs(Math.sin(b * Math.PI * 2)) * 0.07 * (1 - b);
-        rx = Math.cos(b * Math.PI * 6) * 0.14 * (1 - b); rz = Math.sin(b * Math.PI * 6) * 0.14 * (1 - b);
-      }
-      // once everything has landed, the top coins flip up and land again, one stack at a time
-      if (u.top && b >= 1) {
-        const cyc = (t + u.flipPh) % FLIP_CYCLE;
-        if (cyc < FLIP) {
-          const f = cyc / FLIP;
-          c.position.y += Math.sin(f * Math.PI) * 0.55;
-          rx = easeIO(f) * Math.PI * 2;
-        } else if (cyc < FLIP + WOBBLE) {
-          const w = (cyc - FLIP) / WOBBLE;
-          rx = Math.cos(w * Math.PI * 7) * 0.12 * (1 - w); rz = Math.sin(w * Math.PI * 7) * 0.12 * (1 - w);
-          glint = Math.sin(Math.min(1, w * 1.6) * Math.PI);
-        }
-        // a slower glint between flips, as if the light moves across it
-        const g2 = (t * 0.7 + u.flipPh * 1.7) % 4;
-        if (g2 < 0.5) glint = Math.max(glint, Math.sin((g2 / 0.5) * Math.PI) * 0.7);
-      }
-      c.rotation.set(rx, u.ry, rz);
-      c.scale.setScalar(coinScale * (0.75 + 0.25 * p));
-      if (u.glint) {
-        u.glint.position.set(c.position.x + 0.1, c.position.y + 0.08, c.position.z + 0.12);
-        u.glint.material.opacity = glint;
-        u.glint.material.rotation = t * 0.6;
-      }
-    });
+    props.update(a, t);
 
     return fl;
   }
@@ -516,7 +443,7 @@ export function buildLaptop() {
   // the keys spelling the name (used to fit it on screen)
   const kitMeshes = [keysGroup];
   // meshes that define the finished laptop's footprint (used to fit it on screen)
-  const fitMeshes = [base, lid, ...coins];
+  const fitMeshes = [base, lid, ...props.fitMeshes];
 
   return { group, lidPivot, screen, assemble, fitMeshes, kitMeshes, setBacklight, setPointer, pokeKey, screenMesh: scr };
 }
