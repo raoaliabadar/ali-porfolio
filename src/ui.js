@@ -90,7 +90,7 @@ export function initUI({ onReady, pressKey, setMode }) {
   };
   setStep(0, false);
   // the first STEPS_END of the pin walks the three steps; after that the list fades out and
-  // main.js pushes into the laptop screen and breaks it
+  // main.js moves the laptop out and pours the wine (src/wine.js)
   const STEPS_END = 0.55;
   const list = document.querySelector('.steps-list');
   const stepsPin = ScrollTrigger.create({

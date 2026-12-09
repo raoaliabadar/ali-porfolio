@@ -7,6 +7,7 @@ import { buildLaptop } from './laptop.js';
 import { Calculator } from './calc.js';
 import { initUI } from './ui.js';
 import { LITE } from './lite.js';
+import { buildWine, WINE } from './wine.js';
 
 gsap.registerPlugin(ScrollTrigger);
 gsap.ticker.lagSmoothing(0);
@@ -44,6 +45,11 @@ laptop.group.position.set(0, -0.05, -0.2);
 lapPivot.add(laptop.group);
 scene.add(lapPivot);
 
+const wine = buildWine();
+scene.add(wine.group);
+const stepsEl = document.getElementById('steps');
+let stepsWine = false;
+
 const calc3d = buildCalculator();
 const calcPivot = new THREE.Group();
 calcPivot.add(calc3d.group);
@@ -58,11 +64,8 @@ const P = {
   // where the laptop comes in from for the steps section (set in layoutPoses: from above on desktop, from the side on phones)
   enter: { x: 2.2, y: 6.5, z: -2, rx: -0.3, ry: -1.2, rz: 0.2, lid: 0.9, ds: 1, mx: -4.6, my: -2.2, ms: 0.55 },
   steps: { x: 1.95, y: -0.7, z: 0.9, rx: 0.3, ry: -0.42, rz: 0, lid: 1, ds: 1, mx: 0, my: -2.2, ms: 0.55 },
-  // end of the steps pin: laptop faces the viewer, the view pushes in until its screen fills most of the window,
-  // then dives through it (the screen covers the whole window)
-  focus: { x: 0, y: 0, z: 0, rx: 0.16, ry: 0, rz: 0, lid: 0.92, ds: 1, mx: 0, my: 0, ms: 0.5 },
-  screenFill: { x: 0, y: 0, z: 0, rx: 0.16, ry: 0, rz: 0, lid: 0.92, ds: 2, mx: 0, my: 0, ms: 1 },
-  dive: { x: 0, y: 0, z: 0, rx: 0.16, ry: 0, rz: 0, lid: 0.92, ds: 3, mx: 0, my: 0, ms: 2 },
+  // end of the steps pin: the laptop leaves to the right to make room for the wine glass (set in layoutPoses)
+  away: { x: 9, y: -0.7, z: 0.9, rx: 0.3, ry: -1, rz: -0.15, lid: 1, ds: 1, mx: 5, my: -2.2, ms: 0.55 },
   cBelow: { x: 2.4, y: -6.5, z: 1, rx: 1.6, ry: -0.8, rz: 0.3, ds: 1, mx: 0, my: -6.5, ms: 0.7 },
   cOn: { x: 2.2, y: -0.15, z: 1.2, rx: 1.15, ry: -0.28, rz: 0.08, ds: 1, mx: 0, my: -1.25, ms: 0.66 },
   cAbove: { x: 2.4, y: 6.5, z: 0, rx: 0.4, ry: 0.6, rz: -0.2, ds: 1, mx: 0, my: 6.5, ms: 0.7 },
@@ -115,25 +118,11 @@ function fitLaptop(s, band, mob, maxScale) {
   laptop.lidPivot.rotation.x = -s.lid * 1.88;
   fitPose(lapPivot, laptop.fitMeshes, s, band, mob, maxScale);
 }
-// the laptop's screen alone fills the band (used to push into the screen)
-function fitScreen(s, band, mob, maxScale, cover = false) {
-  laptop.assemble(1);
-  laptop.lidPivot.rotation.x = -s.lid * 1.88;
-  fitPose(lapPivot, [laptop.screenMesh], s, band, mob, maxScale, cover);
-}
 // the name spelled in keys (assembly at 0) fills the band
 function fitKit(band, mob, maxScale) {
   laptop.assemble(0, 0, 0);
   laptop.lidPivot.rotation.x = 0;
   fitPose(lapPivot, laptop.kitMeshes, P.kit, band, mob, maxScale);
-}
-function layoutDive(vw, vh, mob) {
-  fitLaptop(P.focus, { x0: vw * (mob ? 0.06 : 0.22), x1: vw * (mob ? 0.94 : 0.78), y0: vh * 0.2, y1: vh * 0.8 }, mob, mob ? 0.8 : 1.4);
-  // push in until the screen is most of the window, with the laptop's frame still in view
-  fitScreen(P.screenFill, mob ? { x0: vw * 0.04, x1: vw * 0.96, y0: vh * 0.18, y1: vh * 0.7 } : { x0: vw * 0.17, x1: vw * 0.83, y0: vh * 0.12, y1: vh * 0.78 }, mob, 60);
-  // through the glass: the screen covers the window with room to spare
-  const os = mob ? 0.05 : 0.02;
-  fitScreen(P.dive, { x0: -vw * os, x1: vw * (1 + os), y0: -vh * os, y1: vh * (1 + os) }, mob, 200, true);
 }
 const rel = (el, sec) => { const a = el.getBoundingClientRect(), b = sec.getBoundingClientRect(); return { top: a.top - b.top, bottom: a.bottom - b.top, left: a.left, right: a.right }; };
 function layoutPoses() {
@@ -153,7 +142,7 @@ function layoutPoses() {
     fitKit({ x0: kn.left, x1: kn.right, y0: kn.top, y1: kn.bottom }, false, 9);
     P.up.x = P.steps.x; P.up.ds = P.hero.ds;
     Object.assign(P.enter, P.up);
-    layoutDive(vw, vh, false);
+    Object.assign(P.away, { ...P.steps, x: P.steps.x + 7, ry: P.steps.ry - 0.6, rz: -0.15 });
   } else {
     const badge = rel(hero.querySelector('.hero-photo'), hero); // the photo card is the first thing under the name on phones
     const heroBand = { x0: vw * 0.05, x1: vw * 0.95, y0: 66, y1: badge.top - 18 };
@@ -171,7 +160,7 @@ function layoutPoses() {
     const ctext = rel(calcSec.querySelector('.calc-text'), calcSec);
     fitPose(calcPivot, [calc3d.inner.children[0]], P.cOn, { x0: vw * 0.1, x1: vw * 0.9, y0: ctext.bottom + 30, y1: vh - 24 }, true, 0.7);
     Object.assign(P.cAbove, { mx: 4.6, my: P.cOn.my, ms: P.cOn.ms });
-    layoutDive(vw, vh, true);
+    Object.assign(P.away, { mx: 5, my: P.steps.my, ms: P.steps.ms, z: P.steps.z, rx: P.steps.rx, ry: P.steps.ry - 0.6, rz: -0.15, lid: 1 });
   }
 }
 
@@ -316,9 +305,6 @@ window.addEventListener('resize', () => {
 // assembly progress follows the pins; smoothed here, and snapped on the first frame so a refresh mid-page is correct
 const asm = { v: -1 }, dive = { v: -1 };
 const W = {};
-let zoomAmt = 0;
-// past this point the Toolkit section's top has reached the top of the window (no layout read per frame)
-const skillsTop = ScrollTrigger.create({ trigger: '#skills', start: 'top top', end: 'top top-=1' });
 const V = {};
 const VK = ['x', 'y', 'z', 'rx', 'ry', 'rz', 'ds', 'mx', 'my', 'ms'];
 const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
@@ -338,8 +324,7 @@ function tick() {
   const dt = Math.min(0.1, t - lastT); lastT = t;
   mouse.sx += (mouse.x - mouse.sx) * 0.06; mouse.sy += (mouse.y - mouse.sy) * 0.06;
 
-  const calm = 1 - zoomAmt; // no mouse parallax while the laptop screen fills the window
-  camera.position.set(mouse.sx * 0.5 * calm, -mouse.sy * 0.35 * calm, 10);
+  camera.position.set(mouse.sx * 0.5, -mouse.sy * 0.35, 10);
   camera.lookAt(0, 0, 0);
 
   // laptop: keys spell the name, then build the laptop, then gentle float + mouse tilt + intro rise
@@ -347,33 +332,32 @@ function tick() {
   if (namePtrOn && asm.v < 0.3) { raycaster.setFromCamera(namePtr, camera); laptop.setPointer(raycaster.ray); } else laptop.setPointer(null);
   const open = laptop.assemble(asm.v, t, intro.v);
   let lp = heroOut.scrollTrigger.progress > 0 ? L : P.hero; // until the hero leaves, use the live fitted pose
-  // end of the steps pin: the laptop moves to the centre, the view pushes in until the screen fills the window,
-  // then dives through it: the screen covers everything and fades to cream, which becomes the next page
+  // end of the steps pin: the laptop leaves, a wine glass comes in and pours onto the section
   // (driven from the pin's progress: start/end offsets inside a pinned trigger get shifted by the pin)
   follow(dive, seg(stepsPin.progress, 0.55, 1), dt);
-  zoomAmt = 0;
   if (dive.v > 0) {
-    const mt = ease(seg(dive.v, 0.03, 0.2)), zt = ease(seg(dive.v, 0.16, 0.42)), dz = ease(seg(dive.v, 0.42, 0.74));
-    VK.forEach((k) => { W[k] = lp[k] + (P.focus[k] - lp[k]) * mt + (P.screenFill[k] - P.focus[k]) * zt + (P.dive[k] - P.screenFill[k]) * dz; });
-    zoomAmt = Math.max(zt, dz);
-    W.lid = lp.lid + (P.focus.lid - lp.lid) * mt;
+    const k = ease(seg(dive.v, 0, 0.2));
+    VK.forEach((key) => { W[key] = lp[key] + (P.away[key] - lp[key]) * k; });
+    W.lid = lp.lid;
     lp = W;
   }
   const e = ease(Math.min(1, asm.v / 0.9));
   VK.forEach((k) => { V[k] = P.kit[k] + (lp[k] - P.kit[k]) * e; });
-  // after the dive the screen (showing the Toolkit) fills the window until the real Toolkit section has slid up over it
-  // (keyed to the pin itself: the smoothed dive.v could stop just short of 1 on slow phones and leave the laptop showing)
-  lapPivot.visible = !(stepsPin.progress >= 1 && dive.v > 0.97 && skillsTop.progress > 0);
-  apply(lapPivot, V, mob, (Math.sin(t * 1.1) * 0.04 - intro.v * 0.8) * (1 - zoomAmt));
-  lapPivot.rotation.y += (mouse.sx * 0.2 + intro.v * 0.3) * (1 - zoomAmt);
-  lapPivot.rotation.x += mouse.sy * 0.1 * (1 - zoomAmt);
+  lapPivot.visible = dive.v < 0.2;
+  apply(lapPivot, V, mob, Math.sin(t * 1.1) * 0.04 - intro.v * 0.8);
+  lapPivot.rotation.y += mouse.sx * 0.2 + intro.v * 0.3;
+  lapPivot.rotation.x += mouse.sy * 0.1;
   // the name tilts further with the mouse, so the depth of the key blocks shows
   lapPivot.rotation.y += mouse.sx * 0.35 * (1 - e); lapPivot.rotation.x += mouse.sy * 0.3 * (1 - e);
   laptop.lidPivot.rotation.x = -lp.lid * 1.88 * open;
   lapPivot.updateMatrixWorld(true);
-  // inside the screen the next section (Toolkit) opens and builds itself while the view dives in
-  // (starts as the view pushes in, so the spreadsheet tunnel is already running when the screen fills the window)
-  laptop.screen.setPortal(seg(dive.v, 0.2, 0.74), mob);
+  // the pour; once the spill covers the window and the pin is over, the section itself takes the wine colour
+  // and scrolls away with it (keyed to the pin: the smoothed dive.v can stop just short of 1 on slow phones)
+  const poured = stepsPin.progress >= 1 && dive.v > 0.97;
+  camera.updateMatrixWorld();
+  const wineOn = !poured && wine.update(dive.v, t, mob, camera, renderer);
+  if (poured) wine.group.visible = false;
+  if (poured !== stepsWine) { stepsWine = poured; stepsEl.style.backgroundColor = poured ? WINE : ''; }
   // the screen powers on (and boots) once the lid is mostly open; skip drawing while off screen
   const on = open > 0.97 && intro.v < 0.6;
   if (on && !powered) bootAt = heroPin.progress < 1 ? t : t - 9; // the boot screen only plays in the hero
@@ -414,7 +398,7 @@ function tick() {
   }
 
   // nothing 3D in view (Toolkit, work, numbers, contact): skip the GPU work, after one frame to clear the canvas
-  const show = lapOnScreen || Math.abs(mob ? C.my : C.y) < 6;
+  const show = lapOnScreen || wineOn || Math.abs(mob ? C.my : C.y) < 6;
   if (show || drawn) renderer.render(scene, camera);
   drawn = show;
   requestAnimationFrame(tick);
