@@ -8,6 +8,7 @@ import { Calculator } from './calc.js';
 import { initUI } from './ui.js';
 import { LITE } from './lite.js';
 import { buildInk, WINE } from './ink.js';
+import { buildInkPot } from './inkpot.js';
 
 gsap.registerPlugin(ScrollTrigger);
 gsap.ticker.lagSmoothing(0);
@@ -47,6 +48,8 @@ scene.add(lapPivot);
 
 const ink = buildInk(renderer);
 scene.add(ink.layer);
+const inkPot = buildInkPot();
+scene.add(inkPot.group);
 const stepsEl = document.getElementById('steps');
 let stepsWine = false;
 
@@ -139,6 +142,7 @@ function layoutPoses() {
     fitLaptop(P.steps, { x0: list.right + 40, x1: vw - vw * 0.04, y0: nav + 20, y1: vh - 40 }, false, 1.3);
     fitKit({ x0: kn.left, x1: kn.right, y0: kn.top, y1: kn.bottom }, false, 9);
     P.up.x = P.steps.x; P.up.ds = P.hero.ds;
+    inkPot.setStand({ x0: list.right + 40, x1: vw - vw * 0.04, y0: nav + 20, y1: vh - 40 }, vw, vh, FOV, false);
     Object.assign(P.enter, P.up);
   } else {
     const badge = rel(hero.querySelector('.hero-photo'), hero); // the photo card is the first thing under the name on phones
@@ -149,6 +153,7 @@ function layoutPoses() {
     const knm = rel(hero.querySelector('.kname'), hero);
     fitKit({ x0: knm.left, x1: knm.right, y0: knm.top, y1: knm.bottom }, true, 9);
     P.up.ms = P.hero.ms;
+    inkPot.setStand({ x0: vw * 0.04, x1: vw * 0.96, y0: list.bottom + 28, y1: vh - 18 }, vw, vh, FOV, true);
     // phones: slide in from the left at the laptop's own height, never across text
     const wppS = (2 * Math.tan((FOV * Math.PI) / 360) * (10 - P.steps.z)) / vh;
     Object.assign(P.enter, { mx: -4.6, my: P.steps.my - vh * 0.14 * wppS, ms: P.steps.ms, z: P.steps.z, rx: P.steps.rx, ry: P.steps.ry + 0.5, rz: 0, lid: 1 });
@@ -298,7 +303,9 @@ window.addEventListener('resize', () => {
 
 // ---------------- loop ----------------
 // assembly progress follows the pins; smoothed here, and snapped on the first frame so a refresh mid-page is correct
-const asm = { v: -1 }, dive = { v: -1 };
+const asm = { v: -1 }, dive = { v: -1 }, potIn = { v: -1 };
+// the ink pot comes in beside the steps list (phones: once the text is nearly in place, so it never crosses it)
+const potTrigger = ScrollTrigger.create({ trigger: '#steps', start: () => (isMobile() ? 'top 14%' : 'top bottom'), end: 'top top', invalidateOnRefresh: true });
 const W = {};
 const V = {};
 const VK = ['x', 'y', 'z', 'rx', 'ry', 'rz', 'ds', 'mx', 'my', 'ms'];
@@ -344,6 +351,9 @@ function tick() {
   // the ink (src/ink.js); once it fills the window and the pin is over, the section itself takes the wine colour
   // and scrolls away with it (keyed to the pin: the smoothed dive.v can stop just short of 1 on slow phones)
   const poured = stepsPin.progress >= 1 && dive.v > 0.97;
+  follow(potIn, potTrigger.progress, dt);
+  Object.assign(ink.pour, inkPot.update(dive.v, poured ? 0 : potIn.v, t, mob, camera, mouse.sx));
+  const potOn = inkPot.group.visible;
   const wineOn = !poured && ink.update(dt, t, stepsPin.progress, dive.v, mob);
   if (poured) ink.layer.visible = false;
   if (poured !== stepsWine) { stepsWine = poured; stepsEl.style.backgroundColor = poured ? WINE : ''; }
@@ -387,7 +397,7 @@ function tick() {
   }
 
   // nothing 3D in view (Toolkit, work, numbers, contact): skip the GPU work, after one frame to clear the canvas
-  const show = lapOnScreen || wineOn || Math.abs(mob ? C.my : C.y) < 6;
+  const show = lapOnScreen || wineOn || potOn || Math.abs(mob ? C.my : C.y) < 6;
   if (show || drawn) renderer.render(scene, camera);
   drawn = show;
   requestAnimationFrame(tick);

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { LITE } from './lite.js';
 
-// "What I do": the section is a tank of clear water. As it comes in, drops of wine-red ink fall into it and
-// bloom; a real fluid simulation (stable fluids on the GPU: advection, vorticity, pressure projection) makes
-// them curl and spread, and the pointer stirs the water. At the end of the pin the ink floods the section,
+// "What I do": the ink pot beside the list (inkpot.js) falls over at the end of the pin and its wine-red ink
+// runs out into the section; a real fluid simulation (stable fluids on the GPU: advection, vorticity, pressure
+// projection) makes it curl and spread, and the pointer stirs it. By the end of the pin the ink floods the section,
 // which then carries on as a solid wine-red block into the next one.
 
 export const WINE = '#5a0c1e'; // the colour once the ink fills the section (also set as the section background)
@@ -190,17 +190,9 @@ export function buildInk(renderer) {
   const layer = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), showMat);
   layer.frustumCulled = false; layer.renderOrder = -10; layer.visible = false;
 
-  // ---------- drops: a short stream of ink pushed down from just under the surface ----------
-  const drops = []; // { x, y, t0 }
-  const DROP_T = 0.45;
-  const fired = new Set();
-  // where drops fall: to the right of the list on desktop, under the text on phones
-  const SPOTS = {
-    desk: [[0.72, 0.9], [0.84, 0.84], [0.62, 0.86], [0.92, 0.8]],
-    phone: [[0.5, 0.5], [0.28, 0.46], [0.74, 0.47], [0.5, 0.44]],
-  };
-  // the flood: wide pours across the top, one after another as the pin ends
-  const FLOOD = [[0.15, 0.97, 0.04], [0.5, 0.97, 0.08], [0.85, 0.97, 0.12], [0.32, 0.7, 0.17], [0.68, 0.65, 0.22], [0.08, 0.5, 0.27], [0.92, 0.45, 0.31], [0.5, 0.4, 0.35], [0.25, 0.3, 0.4], [0.75, 0.25, 0.44]];
+  // ---------- the pour: ink running out of the fallen pot's mouth (set by main.js each frame) ----------
+  const pour = { x: 0, y: 0, dx: 0, dy: 0, flow: 0 };
+  let hasInk = false;
 
   let active = false, fade = 0, idleT = 0, flooded = false, rinse = 0;
   // pointer stirs the water (mouse or finger)
@@ -217,41 +209,30 @@ export function buildInk(renderer) {
     fade += ((want ? 1 : 0) - fade) * Math.min(1, dt * 6);
     if (!want && fade < 0.01) {
       layer.visible = false;
-      if (active && progress <= 0) { active = false; clearAll(); fired.clear(); drops.length = 0; } // fresh water next time
+      if (active && progress <= 0) { active = false; clearAll(); hasInk = false; } // fresh water next time
       return false;
     }
     if (!active) { alloc(); active = true; }
     layer.visible = true;
     const h = Math.min(dt, 1 / 30);
 
-    // drops tied to the steps: one as the section arrives, one more for each step
-    const spots = mob ? SPOTS.phone : SPOTS.desk;
-    const stepAt = [0.002, 0.55 / 3, 1.1 / 3, 0.5];
-    stepAt.forEach((p, i) => {
-      if (progress >= p && !fired.has(i)) { fired.add(i); drops.push({ x: spots[i][0], y: spots[i][1], t0: t, ink: 1, push: 1, r: 1, vx: (Math.random() - 0.5) * 30 }); }
-    });
-    // the flood, as the pin runs out
-    FLOOD.forEach(([x, y, at], i) => {
-      const k = 'f' + i;
-      if (v >= at && !fired.has(k)) { fired.add(k); drops.push({ x, y, t0: t, ink: 2.4, push: 0.85, r: 2.6, vx: (Math.random() - 0.5) * 30 }); }
-      if (v < at - 0.04) fired.delete(k);
-    });
-
     // back up out of the flood: the flood's ink washes away so the list is readable again
     if (v > 0.1) flooded = true;
-    if (flooded && v < 0.03) { flooded = false; rinse = 1.2; drops.length = 0; }
+    if (flooded && v < 0.03) { flooded = false; rinse = 1.2; }
     if (rinse > 0) {
       rinse -= dt;
       pass('clear', dye.b, (u) => { u.uTexture.value = dye.a.texture; u.value.value = Math.exp(-dt * 5); u.texel.value.set(1 / dyeW, 1 / dyeH); });
       dye.swap();
+      if (rinse <= 0) hasInk = false;
     }
-    for (let i = drops.length - 1; i >= 0; i--) {
-      const d = drops[i], age = (t - d.t0) / DROP_T;
-      if (age > 1) { drops.splice(i, 1); continue; }
-      // a falling drop: strong and narrow at first, then a softer push as the plume opens
-      const f = 1 - age;
-      splat(d.x, d.y - age * 0.05, d.vx, -(380 + 260 * f) * d.push,
-        (0.9 + 0.6 * f) * h * 60 * 0.22 * d.ink, 0.0011 * d.r * (0.7 + age));
+    // nothing poured yet: clear water, nothing to simulate
+    if (!hasInk && pour.flow <= 0) { layer.visible = false; renderer.setRenderTarget(null); return false; }
+    if (pour.flow > 0) {
+      hasInk = true;
+      const f = pour.flow, ax = pour.dx / Math.hypot(pour.dx, pour.dy || 1e-6);
+      // a jet out of the mouth that curls as it slows, plus a heavier plume that sinks
+      splat(pour.x, pour.y, pour.dx * 320 * f, pour.dy * 320 * f - 100, f * h * 60 * 0.3, 0.002);
+      splat(pour.x + ax * 0.04, pour.y - 0.03, pour.dx * 180 * f, -180 * f, f * h * 60 * 0.22, 0.003);
     }
     // a slow drift in the water so the ink never sits still
     idleT += dt;
@@ -272,5 +253,5 @@ export function buildInk(renderer) {
   }
 
   addEventListener('resize', () => { if (active) alloc(); });
-  return { layer, update };
+  return { layer, update, pour };
 }
