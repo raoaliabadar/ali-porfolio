@@ -26,7 +26,7 @@ const seeded = (seed) => () => {
 // assembly timeline, as fractions of a. At a = 0 the keyboard keys spell the name, standing up and facing
 // the viewer; then they fly off the letters into their slots on the keyboard while the laptop builds round them.
 export const ASM = {
-  keys: [0.04, 0.5], keyDur: 0.17, deck: [0.1, 0.32], pad: [0.42, 0.56], lid: [0.46, 0.72], props: [0.78, 0.95],
+  keys: [0.04, 0.5], keyDur: 0.17, deck: [0.1, 0.32], pad: [0.42, 0.56], lid: [0.46, 0.72], props: [0.72, 0.9],
 };
 // where the parts come in from (laptop units)
 const ENTER = { deck: -0.55, padY: 0.3, padZ: 0.65, lidY: 0.4, lidZ: -0.45 };

@@ -155,7 +155,7 @@ export function buildDeskProps() {
   chart.add(head);
 
   // ---------- animation ----------
-  const START = 0.78, END = 0.95;
+  const START = 0.72, END = 0.9;
   const CYCLE = 5.6;
   let landT = -1, stamps = 0, lastCycle = -1;
 
@@ -193,7 +193,7 @@ export function buildDeskProps() {
     const ps = seg(pIn, 0.3, 0.75);
     stamp.visible = ps > 0;
 
-    if (t === 0 || pIn < 1) {
+    if (t === 0 || ps < 1) {
       if (t !== 0) { landT = -1; stamps = 0; lastCycle = -1; markMat.opacity = 0; }
       vA.copy(REST); vA.y += 1.2 * (1 - ps * ps);
       const land = seg(ps, 0.85, 1);
