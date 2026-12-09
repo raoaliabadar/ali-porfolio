@@ -116,7 +116,7 @@ export function buildInkPot() {
     mouth.flow = 0;
     if (!root.visible) return mouth;
     const sx = mob ? stand.mx : stand.x, sy = mob ? stand.my : stand.y, ss = mob ? stand.ms : stand.s;
-    const fall = mob ? { x: 0.6, y: -0.2, s: 0.8 } : { x: 1.0, y: -0.8, s: 1.25 };
+    const fall = mob ? { x: 1.3, y: -0.2, s: 0.8 } : { x: 1.0, y: -0.8, s: 1.25 };
     const e = easeOut(enter), go = easeIO(seg(v, 0, 0.14));
     const s = ss + (fall.s - ss) * go;
     const sink = easeIO(seg(v, 0.8, 0.93)); // swallowed by the ink at the end

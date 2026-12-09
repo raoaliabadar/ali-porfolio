@@ -2,256 +2,217 @@ import * as THREE from 'three';
 import { LITE } from './lite.js';
 
 // "What I do": the ink pot beside the list (inkpot.js) falls over at the end of the pin and its wine-red ink
-// runs out into the section; a real fluid simulation (stable fluids on the GPU: advection, vorticity, pressure
-// projection) makes it curl and spread, and the pointer stirs it. By the end of the pin the ink floods the section,
+// pours out like water: a glossy stream leaves the mouth and falls under gravity, splashes where it lands,
+// and the page fills up from the bottom with a moving surface. By the end of the pin the ink fills the section,
 // which then carries on as a solid wine-red block into the next one.
 
 export const WINE = '#5a0c1e'; // the colour once the ink fills the section (also set as the section background)
-const DEEP = new THREE.Color(0x5a0c1e), THIN = new THREE.Color(0x9a2440);
 
-const SIM_RES = LITE ? 96 : 128;
-const DYE_RES = LITE ? 384 : 768;
-const CURL = 28, PRESSURE_DECAY = 0.8, ITER = LITE ? 14 : 20;
-const VEL_DISS = 0.25, DYE_DISS = 0.08;
-
+const NP = LITE ? 14 : 20;   // points along the stream
+const ND = LITE ? 16 : 28;   // splash drops
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const seg = (a, s, e) => clamp01((a - s) / (e - s));
 const smooth = (t) => t * t * (3 - 2 * t);
 
-const BASE_VERT = /* glsl */`
-varying vec2 vUv, vL, vR, vT, vB;
-uniform vec2 texel;
-void main(){
-  vUv = uv;
-  vL = vUv - vec2(texel.x, 0.0); vR = vUv + vec2(texel.x, 0.0);
-  vT = vUv + vec2(0.0, texel.y); vB = vUv - vec2(0.0, texel.y);
-  gl_Position = vec4(position.xy, 0.0, 1.0);
-}`;
-const HEAD = 'precision highp float;\nvarying vec2 vUv, vL, vR, vT, vB;\n';
-const FRAGS = {
-  advect: `uniform sampler2D uVelocity, uSource; uniform vec2 texel; uniform float dt, dissipation;
-    void main(){ vec2 c = vUv - dt * texture2D(uVelocity, vUv).xy * texel; gl_FragColor = texture2D(uSource, c) / (1.0 + dissipation * dt); }`,
-  divergence: `uniform sampler2D uVelocity;
-    void main(){
-      float L = texture2D(uVelocity, vL).x, R = texture2D(uVelocity, vR).x, T = texture2D(uVelocity, vT).y, B = texture2D(uVelocity, vB).y;
-      vec2 C = texture2D(uVelocity, vUv).xy;
-      if (vL.x < 0.0) L = -C.x; if (vR.x > 1.0) R = -C.x; if (vT.y > 1.0) T = -C.y; if (vB.y < 0.0) B = -C.y;
-      gl_FragColor = vec4(0.5 * (R - L + T - B), 0.0, 0.0, 1.0);
-    }`,
-  curl: `uniform sampler2D uVelocity;
-    void main(){
-      float L = texture2D(uVelocity, vL).y, R = texture2D(uVelocity, vR).y, T = texture2D(uVelocity, vT).x, B = texture2D(uVelocity, vB).x;
-      gl_FragColor = vec4(0.5 * (R - L - T + B), 0.0, 0.0, 1.0);
-    }`,
-  vorticity: `uniform sampler2D uVelocity, uCurl; uniform float curl, dt;
-    void main(){
-      float L = texture2D(uCurl, vL).x, R = texture2D(uCurl, vR).x, T = texture2D(uCurl, vT).x, B = texture2D(uCurl, vB).x, C = texture2D(uCurl, vUv).x;
-      vec2 f = 0.5 * vec2(abs(T) - abs(B), abs(R) - abs(L));
-      f /= length(f) + 0.0001; f *= curl * C; f.y *= -1.0;
-      vec2 v = texture2D(uVelocity, vUv).xy + f * dt;
-      gl_FragColor = vec4(clamp(v, -1000.0, 1000.0), 0.0, 1.0);
-    }`,
-  clear: `uniform sampler2D uTexture; uniform float value; void main(){ gl_FragColor = value * texture2D(uTexture, vUv); }`,
-  pressure: `uniform sampler2D uPressure, uDivergence;
-    void main(){
-      float L = texture2D(uPressure, vL).x, R = texture2D(uPressure, vR).x, T = texture2D(uPressure, vT).x, B = texture2D(uPressure, vB).x;
-      gl_FragColor = vec4((L + R + B + T - texture2D(uDivergence, vUv).x) * 0.25, 0.0, 0.0, 1.0);
-    }`,
-  gradient: `uniform sampler2D uPressure, uVelocity;
-    void main(){
-      float L = texture2D(uPressure, vL).x, R = texture2D(uPressure, vR).x, T = texture2D(uPressure, vT).x, B = texture2D(uPressure, vB).x;
-      gl_FragColor = vec4(texture2D(uVelocity, vUv).xy - vec2(R - L, T - B), 0.0, 1.0);
-    }`,
-  splat: `uniform sampler2D uTarget; uniform float aspect, radius; uniform vec3 color; uniform vec2 point;
-    void main(){
-      vec2 p = vUv - point; p.x *= aspect;
-      gl_FragColor = vec4(texture2D(uTarget, vUv).xyz + exp(-dot(p, p) / radius) * color, 1.0);
-    }`,
-};
+const VERT = /* glsl */`
+varying vec2 vUv;
+void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
-// what you see: the ink, lit as a translucent cloud (dense cores dark, thin wisps light)
-const SHOW_FRAG = /* glsl */`
+const FRAG = /* glsl */`
 precision highp float;
-varying vec2 vUv, vL, vR, vT, vB;
-uniform sampler2D uDye;
-uniform vec3 uDeep, uThin;
-uniform float uFill, uFade;
+varying vec2 vUv;
+uniform vec2 uRes;
+uniform float uS, uLevel, uT, uWave, uFade;
+uniform vec2 uImp;               // x of where the stream lands, strength
+uniform vec3 uPts[${NP}];        // stream: x, y, radius (px)
+uniform int uNP;
+uniform vec3 uDrops[${ND}];
+uniform int uND;
+uniform vec4 uBox;               // stream + drops bounds (px), to skip far pixels
+const vec3 WINE = vec3(0.3529, 0.0471, 0.1176);
+const vec3 THIN = vec3(0.62, 0.15, 0.25);
+
+float smin(float a, float b, float k){ float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+float surfaceY(float x){
+  float dx = abs(x - uImp.x);
+  float w = (sin(x * 0.011 / uS + uT * 1.6) * 6.0 + sin(x * 0.026 / uS - uT * 2.3) * 3.5) * uS * uWave;
+  // rings running out from where the stream hits, and a dip right under it
+  w += sin(dx * 0.05 / uS - uT * 9.0) * 6.0 * uS * uImp.y * exp(-dx / (260.0 * uS));
+  w -= 10.0 * uS * uImp.y * exp(-pow(dx / (22.0 * uS), 2.0));
+  return uLevel + w;
+}
+
 void main(){
-  float d = max(texture2D(uDye, vUv).r, 0.0);
-  float a = 1.0 - exp(-d * 2.6);
-  float dx = texture2D(uDye, vR).r - texture2D(uDye, vL).r;
-  float dy = texture2D(uDye, vT).r - texture2D(uDye, vB).r;
-  vec3 n = normalize(vec3(-dx, -dy, 0.35));
-  float lit = dot(n, normalize(vec3(-0.4, 0.7, 0.6)));
-  vec3 col = mix(uThin, uDeep, pow(a, 0.6));
-  col *= 0.95 + 0.1 * lit;
-  col = mix(col, uDeep * 0.82, smoothstep(1.2, 4.0, d) * 0.6);
-  // the flood at the end: the ink thickens outwards from where it already is (empty water goes last),
-  // ending solid, exactly the section colour
-  if (uFill > 0.0) {
-    float near = 0.0;
-    for (int i = 0; i < 8; i++) {
-      float ang = float(i) * 0.785398;
-      for (int j = 1; j <= 2; j++) near += 1.0 - exp(-2.6 * texture2D(uDye, vUv + vec2(cos(ang), sin(ang)) * 0.07 * float(j)).r);
+  vec2 p = vUv * uRes;
+  float sy = surfaceY(p.x);
+  float dPool = p.y - sy;
+  float d = dPool, dStream = 1e5, across = 0.0, along = 0.0;
+  if (p.x > uBox.x && p.x < uBox.z && p.y > uBox.y && p.y < uBox.w) {
+    for (int i = 0; i < ${NP - 1}; i++) {
+      if (i + 1 >= uNP) break;
+      vec3 a = uPts[i], b = uPts[i + 1];
+      vec2 pa = p - a.xy, ba = b.xy - a.xy;
+      float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0.0, 1.0);
+      vec2 q = pa - ba * h;
+      float r = mix(a.z, b.z, h);
+      float ds = length(q) - r;
+      if (ds < dStream) {
+        dStream = ds;
+        vec2 nrm = normalize(vec2(-ba.y, ba.x));
+        across = dot(q, nrm) / max(r, 0.5);
+        along = (float(i) + h) / float(uNP);
+      }
     }
-    near /= 16.0;
-    float g = smoothstep(0.0, 0.3, a * 0.6 + near * 1.4 + uFill * 1.7 - 1.05);
-    col = mix(col, uDeep, max(g, uFill * uFill * uFill));
-    a = max(a, g);
+    float dDrop = 1e5;
+    for (int i = 0; i < ${ND}; i++) {
+      if (i >= uND) break;
+      dDrop = smin(dDrop, length(p - uDrops[i].xy) - uDrops[i].z, 6.0 * uS);
+    }
+    d = smin(d, dStream, 16.0 * uS);
+    d = smin(d, dDrop, 9.0 * uS);
   }
-  a *= uFade;
-  gl_FragColor = vec4(col * a, a);
+  // the liquid has a rounded edge: its height rises over the first few px inside, giving a normal to light
+  // (derivatives taken before the early return)
+  float R = 16.0 * uS;
+  float k = clamp(-d / R, 0.0, 1.0);
+  float ht = R * sqrt(1.0 - (1.0 - k) * (1.0 - k));
+  vec3 n = normalize(vec3(-dFdx(ht), -dFdy(ht), 1.0));
+  float alpha = smoothstep(1.0, -1.0, d) * uFade;
+  if (alpha <= 0.0) { gl_FragColor = vec4(0.0); return; }
+  vec3 L = normalize(vec3(-0.45, 0.7, 0.55)), H = normalize(L + vec3(0.0, 0.0, 1.0));
+  float flatD = L.z, flatS = pow(H.z, 90.0);
+  vec3 col = WINE * (1.0 + 0.9 * (dot(n, L) - flatD));
+  float spec = max(pow(max(dot(n, H), 0.0), 90.0) - flatS, 0.0);
+
+  // the stream: lighter where it's thin, with shine streaks running down it
+  float inStream = smoothstep(4.0 * uS, -2.0 * uS, dStream) * step(dStream, dPool + 6.0 * uS);
+  float streak = exp(-pow((across + 0.38) / 0.2, 2.0)) * (0.55 + 0.45 * sin(along * 46.0 - uT * 26.0));
+  col = mix(col, mix(WINE, THIN, 0.45 * (1.0 - abs(across) * 0.6)), inStream * 0.8);
+  spec += inStream * streak * 0.75;
+
+  // just under the surface the ink is lit through; deeper down it is the plain section colour
+  float depth = max(sy - p.y, 0.0);
+  col += (THIN - WINE) * 0.42 * exp(-depth / (55.0 * uS)) * (1.0 - inStream);
+  // churned, lighter ink where the stream lands
+  float dx = p.x - uImp.x;
+  float churn = uImp.y * exp(-dx * dx / pow(55.0 * uS, 2.0)) * exp(-depth / (45.0 * uS));
+  float fz = hash(floor(p / (5.0 * uS)) + floor(uT * 14.0));
+  col = mix(col, THIN * 1.25, churn * (0.25 + 0.3 * fz));
+
+  col += vec3(1.0, 0.93, 0.9) * spec * 0.85;
+  gl_FragColor = vec4(col * alpha, alpha);
 }`;
 
 export function buildInk(renderer) {
-  const rtOpts = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping };
-  const rt = (w, h) => new THREE.WebGLRenderTarget(w, h, rtOpts);
-  const dbl = (w, h) => { const o = { a: rt(w, h), b: rt(w, h), swap() { [o.a, o.b] = [o.b, o.a]; } }; return o; };
-
-  const simScene = new THREE.Scene(), simCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
-  quad.frustumCulled = false; simScene.add(quad);
-  const mats = {};
-  Object.entries(FRAGS).forEach(([k, f]) => {
-    mats[k] = new THREE.ShaderMaterial({ vertexShader: BASE_VERT, fragmentShader: HEAD + f, uniforms: {
-      texel: { value: new THREE.Vector2() }, uVelocity: { value: null }, uSource: { value: null }, uCurl: { value: null },
-      uPressure: { value: null }, uDivergence: { value: null }, uTexture: { value: null }, uTarget: { value: null },
-      dt: { value: 0 }, dissipation: { value: 0 }, curl: { value: CURL }, value: { value: PRESSURE_DECAY },
-      aspect: { value: 1 }, radius: { value: 0.002 }, color: { value: new THREE.Vector3() }, point: { value: new THREE.Vector2() },
-    }, depthTest: false, depthWrite: false });
-  });
-
-  let vel, dye, prs, div, crl, simW = 0, simH = 0, dyeW = 0, dyeH = 0, aspect = 1;
-  function alloc() {
-    const s = renderer.getDrawingBufferSize(new THREE.Vector2());
-    aspect = s.x / s.y;
-    const dims = (r) => (aspect > 1 ? [Math.round(r * aspect), r] : [r, Math.round(r / aspect)]);
-    const [sw, sh] = dims(SIM_RES), [dw, dh] = dims(DYE_RES);
-    if (sw === simW && sh === simH && dw === dyeW && dh === dyeH) return;
-    [vel, dye, prs].forEach((d) => { if (d) { d.a.dispose(); d.b.dispose(); } });
-    [div, crl].forEach((r) => r && r.dispose());
-    simW = sw; simH = sh; dyeW = dw; dyeH = dh;
-    vel = dbl(sw, sh); prs = dbl(sw, sh); dye = dbl(dw, dh); div = rt(sw, sh); crl = rt(sw, sh);
-    clearAll();
-  }
-  function pass(name, target, set) {
-    const m = mats[name];
-    set(m.uniforms);
-    quad.material = m;
-    renderer.setRenderTarget(target);
-    renderer.render(simScene, simCam);
-  }
-  function clearAll() {
-    const was = renderer.getClearColor(new THREE.Color()), wasA = renderer.getClearAlpha();
-    renderer.setClearColor(0x000000, 0);
-    [vel.a, vel.b, dye.a, dye.b, prs.a, prs.b, div, crl].forEach((r) => { renderer.setRenderTarget(r); renderer.clear(); });
-    renderer.setRenderTarget(null);
-    renderer.setClearColor(was, wasA);
-  }
-
-  // add force and ink at a point (uv 0..1, y up); radius in screen-height units squared
-  function splat(x, y, vx, vy, ink, radius = 0.0025) {
-    pass('splat', vel.b, (u) => { u.uTarget.value = vel.a.texture; u.aspect.value = aspect; u.point.value.set(x, y); u.color.value.set(vx, vy, 0); u.radius.value = radius * (aspect > 1 ? aspect : 1); u.texel.value.set(1 / simW, 1 / simH); });
-    vel.swap();
-    if (ink > 0) {
-      pass('splat', dye.b, (u) => { u.uTarget.value = dye.a.texture; u.color.value.set(ink, 0, 0); u.texel.value.set(1 / dyeW, 1 / dyeH); });
-      dye.swap();
-    }
-  }
-
-  function step(dt) {
-    const st = (u) => u.texel.value.set(1 / simW, 1 / simH);
-    pass('curl', crl, (u) => { st(u); u.uVelocity.value = vel.a.texture; });
-    pass('vorticity', vel.b, (u) => { st(u); u.uVelocity.value = vel.a.texture; u.uCurl.value = crl.texture; u.dt.value = dt; });
-    vel.swap();
-    pass('divergence', div, (u) => { st(u); u.uVelocity.value = vel.a.texture; });
-    pass('clear', prs.b, (u) => { st(u); u.uTexture.value = prs.a.texture; u.value.value = PRESSURE_DECAY; });
-    prs.swap();
-    for (let i = 0; i < ITER; i++) {
-      pass('pressure', prs.b, (u) => { st(u); u.uPressure.value = prs.a.texture; u.uDivergence.value = div.texture; });
-      prs.swap();
-    }
-    pass('gradient', vel.b, (u) => { st(u); u.uPressure.value = prs.a.texture; u.uVelocity.value = vel.a.texture; });
-    vel.swap();
-    pass('advect', vel.b, (u) => { st(u); u.uVelocity.value = vel.a.texture; u.uSource.value = vel.a.texture; u.dt.value = dt; u.dissipation.value = VEL_DISS; });
-    vel.swap();
-    pass('advect', dye.b, (u) => { st(u); u.uVelocity.value = vel.a.texture; u.uSource.value = dye.a.texture; u.dt.value = dt; u.dissipation.value = DYE_DISS; });
-    dye.swap();
-  }
-
-  // ---------- what you see: one full-screen layer behind the page text ----------
-  const srgb = (c) => new THREE.Vector3(...c.clone().convertLinearToSRGB().toArray());
-  const showMat = new THREE.ShaderMaterial({
-    vertexShader: BASE_VERT, fragmentShader: SHOW_FRAG,
-    uniforms: { texel: { value: new THREE.Vector2() }, uDye: { value: null }, uDeep: { value: srgb(DEEP) }, uThin: { value: srgb(THIN) }, uFill: { value: 0 }, uFade: { value: 0 } },
+  const pts = Array.from({ length: NP }, () => new THREE.Vector3());
+  const drops = Array.from({ length: ND }, () => new THREE.Vector3());
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: VERT, fragmentShader: FRAG,
+    uniforms: {
+      uRes: { value: new THREE.Vector2(1, 1) }, uS: { value: 1 }, uLevel: { value: -100 }, uT: { value: 0 },
+      uWave: { value: 0 }, uFade: { value: 0 }, uImp: { value: new THREE.Vector2(0, 0) },
+      uPts: { value: pts }, uNP: { value: 0 }, uDrops: { value: drops }, uND: { value: 0 },
+      uBox: { value: new THREE.Vector4() },
+    },
     transparent: true, depthTest: false, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
-  const layer = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), showMat);
-  layer.frustumCulled = false; layer.renderOrder = -10; layer.visible = false;
+  const layer = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+  // drawn after the pot, so the rising ink swallows it
+  layer.frustumCulled = false; layer.renderOrder = 20; layer.visible = false;
 
-  // ---------- the pour: ink running out of the fallen pot's mouth (set by main.js each frame) ----------
+  // the pour: where the fallen pot's mouth is on screen (uv, y up), which way it points, how hard it runs
   const pour = { x: 0, y: 0, dx: 0, dy: 0, flow: 0 };
-  let hasInk = false;
-
-  let active = false, fade = 0, idleT = 0, flooded = false, rinse = 0;
-  // pointer stirs the water (mouse or finger)
-  const ptr = { x: 0, y: 0, px: 0, py: 0, moved: false, has: false };
-  addEventListener('pointermove', (e) => {
-    const x = e.clientX / innerWidth, y = 1 - e.clientY / innerHeight;
-    if (ptr.has) { ptr.px = ptr.x; ptr.py = ptr.y; } else { ptr.px = x; ptr.py = y; ptr.has = true; }
-    ptr.x = x; ptr.y = y; ptr.moved = true;
-  }, { passive: true });
+  const size = new THREE.Vector2();
+  const live = []; // splash drops: { x, y, vx, vy, r }
+  let fade = 0, head = 0, dry = 0, spawn = 0;
 
   // progress: the steps pin (0..1); v: its last 45% (0..1, smoothed). Returns true while the layer is on screen.
-  function update(dt, t, progress, v, mob) {
+  function update(dt, t, progress, v) {
     const want = progress > 0.002 && progress < 1.0001;
     fade += ((want ? 1 : 0) - fade) * Math.min(1, dt * 6);
-    if (!want && fade < 0.01) {
-      layer.visible = false;
-      if (active && progress <= 0) { active = false; clearAll(); hasInk = false; } // fresh water next time
+    renderer.getDrawingBufferSize(size);
+    const W = size.x, Hh = size.y, S = Hh / 900;
+    // the ink level climbs from below the screen to past its top, tied to the scroll
+    const fill = seg(v, 0.33, 0.95);
+    const level = Hh * (-0.04 + 1.16 * Math.pow(fill, 1.15));
+    const flow = pour.flow;
+    if ((!want && fade < 0.01) || (flow <= 0 && level < -Hh * 0.02 && !live.length)) {
+      layer.visible = false; head = 0; live.length = 0;
       return false;
     }
-    if (!active) { alloc(); active = true; }
     layer.visible = true;
     const h = Math.min(dt, 1 / 30);
 
-    // back up out of the flood: the flood's ink washes away so the list is readable again
-    if (v > 0.1) flooded = true;
-    if (flooded && v < 0.03) { flooded = false; rinse = 1.2; }
-    if (rinse > 0) {
-      rinse -= dt;
-      pass('clear', dye.b, (u) => { u.uTexture.value = dye.a.texture; u.value.value = Math.exp(-dt * 5); u.texel.value.set(1 / dyeW, 1 / dyeH); });
-      dye.swap();
-      if (rinse <= 0) hasInk = false;
+    // ---------- the stream: a thrown arc from the mouth down to the surface ----------
+    const g = 2300 * S, mx = pour.x * W, my = pour.y * Hh;
+    const len = Math.hypot(pour.dx, pour.dy) || 1;
+    const v0 = 240 * S * Math.min(1, (W / Hh) * 1.1), vx = (pour.dx / len) * v0, vy = (pour.dy / len) * v0;
+    let np = 0, hitX = mx, landed = false;
+    if (flow > 0.01 && my > level) {
+      dry = 0;
+      head += h;
+      const tHit = (vy + Math.sqrt(vy * vy + 2 * g * (my - level))) / g;
+      const tEnd = Math.min(head, tHit);
+      landed = head >= tHit;
+      hitX = mx + vx * tHit;
+      const r0 = 14 * S * Math.sqrt(flow);
+      for (let i = 0; i < NP; i++) {
+        const s = (tEnd * i) / (NP - 1);
+        const sp = Math.hypot(vx, vy - g * s);
+        // the stream thins as it speeds up; bulges run down it, and it sways a little lower down
+        let r = r0 * Math.max(0.4, Math.sqrt(v0 / Math.max(sp, v0)));
+        r *= 1 + 0.14 * Math.sin(i * 1.4 - t * 19);
+        const sway = Math.sin(t * 7 + i * 0.6) * 2.2 * S * (i / NP);
+        pts[i].set(mx + vx * s + sway, my + vy * s - 0.5 * g * s * s, r);
+      }
+      // a rounded head while it is still falling
+      if (!landed) pts[NP - 1].z = Math.max(pts[NP - 1].z, r0 * 1.15);
+      np = NP;
+    } else {
+      dry += h;
+      if (dry > 0.25) head = 0;
     }
-    // nothing poured yet: clear water, nothing to simulate
-    if (!hasInk && pour.flow <= 0) { layer.visible = false; renderer.setRenderTarget(null); return false; }
-    if (pour.flow > 0) {
-      hasInk = true;
-      const f = pour.flow, ax = pour.dx / Math.hypot(pour.dx, pour.dy || 1e-6);
-      // a jet out of the mouth that curls as it slows, plus a heavier plume that sinks
-      splat(pour.x, pour.y, pour.dx * 320 * f, pour.dy * 320 * f - 100, f * h * 60 * 0.3, 0.002);
-      splat(pour.x + ax * 0.04, pour.y - 0.03, pour.dx * 180 * f, -180 * f, f * h * 60 * 0.22, 0.003);
-    }
-    // a slow drift in the water so the ink never sits still
-    idleT += dt;
-    if (idleT > 0.6) { idleT = 0; splat(0.2 + Math.random() * 0.6, 0.1 + Math.random() * 0.7, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 40, 0, 0.02); }
-    if (ptr.moved) {
-      ptr.moved = false;
-      const dx = (ptr.x - ptr.px) * aspect, dy = ptr.y - ptr.py;
-      if (Math.abs(dx) + Math.abs(dy) > 0.0005) splat(ptr.x, ptr.y, dx * 5000, dy * 5000, 0, 0.0015);
-    }
-    step(h);
-    renderer.setRenderTarget(null);
 
-    showMat.uniforms.uDye.value = dye.a.texture;
-    showMat.uniforms.texel.value.set(1 / dyeW, 1 / dyeH);
-    showMat.uniforms.uFill.value = smooth(seg(v, 0.55, 0.96));
-    showMat.uniforms.uFade.value = fade;
+    // ---------- splash: drops thrown up where it lands, falling back in ----------
+    if (landed && level > -12 * S) {
+      spawn += h * 55 * flow;
+      while (spawn >= 1 && live.length < ND) {
+        spawn -= 1;
+        const side = Math.random() < 0.5 ? -1 : 1;
+        live.push({
+          x: hitX + side * Math.random() * 10 * S, y: level,
+          vx: side * (60 + Math.random() * 260) * S + vx * 0.3,
+          vy: (220 + Math.random() * 380) * S * Math.sqrt(flow),
+          r: (2.5 + Math.random() * 5.5) * S,
+        });
+      }
+      spawn = Math.min(spawn, 1);
+    }
+    for (let i = live.length - 1; i >= 0; i--) {
+      const d = live[i];
+      d.vy -= g * 0.9 * h; d.x += d.vx * h; d.y += d.vy * h;
+      if ((d.vy < 0 && d.y < level - d.r) || d.x < -50 || d.x > W + 50) live.splice(i, 1);
+    }
+    live.forEach((d, i) => drops[i].set(d.x, d.y, d.r));
+
+    // bounds of everything that isn't the pool, so most pixels skip the loops
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    const grow = (x, y, r) => { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); y0 = Math.min(y0, y - r); y1 = Math.max(y1, y + r); };
+    for (let i = 0; i < np; i++) grow(pts[i].x, pts[i].y, pts[i].z + 24 * S);
+    live.forEach((d) => grow(d.x, d.y, d.r + 16 * S));
+
+    const u = mat.uniforms;
+    u.uRes.value.set(W, Hh); u.uS.value = S; u.uLevel.value = level; u.uT.value = t;
+    u.uWave.value = 0.5 + 0.5 * Math.min(1, flow * 2);
+    u.uImp.value.set(hitX, landed ? flow : 0);
+    u.uNP.value = np; u.uND.value = live.length;
+    u.uBox.value.set(x0, y0, x1, y1);
+    u.uFade.value = fade;
     return true;
   }
 
-  addEventListener('resize', () => { if (active) alloc(); });
   return { layer, update, pour };
 }
