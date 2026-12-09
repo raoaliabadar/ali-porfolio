@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { makeCanvas, canvasTex, rr } from './textures.js';
 import { LITE } from './lite.js';
+import { PH } from './phases.js';
 
 // A round glass ink pot of wine-red ink, standing beside the "What I do" list. At the end of the pin
-// its cap pops off, it tips over onto its side and the ink runs out of its mouth (ink.js takes it from there).
+// its cap pops off, it tips over onto its side (away from the text) and the ink runs out of its mouth, a little
+// with each step and then all of it (ink.js takes it from there; timings in phases.js).
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const seg = (a, s, e) => clamp01((a - s) / (e - s));
@@ -41,9 +43,9 @@ function drawLabel(g, w, h) {
 
 export function buildInkPot() {
   const root = new THREE.Group();   // placed in the scene
-  const tip = new THREE.Group();    // hinge at the pot's bottom-left edge: rotating it tips the pot over
+  const tip = new THREE.Group();    // hinge at the pot's bottom-right edge: rotating it tips the pot over
   const pot = new THREE.Group();
-  tip.position.x = -R; pot.position.x = R;
+  tip.position.x = R; pot.position.x = -R;
   root.add(tip); tip.add(pot);
 
   // glass shell (back faces first, then front, so the ink reads through both)
@@ -110,44 +112,46 @@ export function buildInkPot() {
   const wp = new THREE.Vector3(), up = new THREE.Vector3(), box = new THREE.Box3(), ndc = new THREE.Vector3();
   const mouth = { x: 0, y: 0, dx: 0, dy: 0, flow: 0 };
 
-  // enter: 0 → 1 as the section comes up; v: 0 → 1 over the end of the pin
-  function update(v, enter, t, mob, camera, ptrX = 0) {
+  // enter: 0 → 1 as the section comes up; p: the steps pin progress (smoothed)
+  function update(p, enter, t, mob, camera, ptrX = 0) {
     root.visible = enter > 0.001;
     mouth.flow = 0;
     if (!root.visible) return mouth;
-    const sx = mob ? stand.mx : stand.x, sy = mob ? stand.my : stand.y, ss = mob ? stand.ms : stand.s;
-    const fall = mob ? { x: 1.3, y: -0.2, s: 0.8 } : { x: 1.0, y: -0.8, s: 1.25 };
-    const e = easeOut(enter), go = easeIO(seg(v, 0, 0.14));
-    const s = ss + (fall.s - ss) * go;
-    const sink = easeIO(seg(v, 0.8, 0.93)); // swallowed by the ink at the end
+    const sx = mob ? stand.mx : stand.x, sy = mob ? stand.my : stand.y, s = mob ? stand.ms : stand.s;
+    const e = easeOut(enter);
+    const sink = easeIO(seg(p, ...PH.sink)); // swallowed by the ink once it fills the page
     root.scale.setScalar(s);
     root.position.set(
-      sx + (fall.x - sx) * go + (mob ? (1 - e) * 3.5 : (1 - e) * 1.5),
-      sy + (fall.y - sy) * go + (mob ? 0 : -(1 - e) * 4.5) - sink * 3.5 + Math.sin(t * 1.2) * 0.03 * (1 - go),
+      sx + (mob ? (1 - e) * 3.5 : (1 - e) * 1.5),
+      sy + (mob ? 0 : -(1 - e) * 4.5) - sink * 3.5,
       0.4);
-    root.rotation.set(0.22, -0.35 + ptrX * 0.25 * (1 - go) + (1 - e) * 0.8, 0);
+    root.rotation.set(0.22, -0.35 + ptrX * 0.25 + (1 - e) * 0.8, 0);
 
-    // a shiver, then over it goes: speeding up like a real fall, with a bounce as it lands on its side
-    const shiver = seg(v, 0.12, 0.2);
-    const f = seg(v, 0.2, 0.34), bounce = seg(v, 0.34, 0.44);
+    // a shiver, then over it goes to the right: speeding up like a real fall, with a bounce as it lands on its side
+    const [t0, t1] = PH.tip, span = t1 - t0;
+    const shiver = seg(p, t0 - span * 0.6, t0);
+    const f = seg(p, t0, t1), bounce = seg(p, t1, t1 + span * 0.7);
     let ang = easeIn(f) * Math.PI / 2;
     if (f >= 1) ang = Math.PI / 2 - Math.sin(bounce * Math.PI) * 0.12 * (1 - bounce);
     ang += Math.sin(shiver * Math.PI * 6) * 0.05 * (1 - f) * (shiver > 0 && shiver < 1 ? 1 : 0);
-    tip.rotation.z = ang;
-    // once on its side it rolls a little, the way a round pot does
+    tip.rotation.z = -ang;
     pot.rotation.y = 0;
-    tip.position.x = -R - easeOut(seg(v, 0.36, 0.6)) * 0.25;
+    // once on its side it rolls a little, the way a round pot does
+    tip.position.x = R + easeOut(seg(p, t1, t1 + span * 2)) * 0.25;
+    // lying down it is longer than it was tall: slide it back so it stays in its band, mouth in view
+    root.position.x -= (ang / (Math.PI / 2)) * (mob ? 0.9 : 2.3) * s;
+    shadow.material.opacity = 1 - f; // the contact shadow belongs to the standing pot
 
-    // the cap: pops off just before the fall, tumbles away up and to the right, then drops out of view
-    const pop = seg(v, 0.16, 0.5);
+    // the cap: pops off just before the fall, tumbles away up and to the left, then drops out of view
+    const pop = seg(p, t0 - span * 0.3, t1 + span * 2);
     cap.visible = pop < 1;
-    cap.position.set(pop * 3.8, CAP_Y + pop * 3.0 - pop * pop * 1.0, 0);
-    cap.rotation.set(pop * 5, 0, -pop * 7);
+    cap.position.set(-pop * 3.2, CAP_Y + pop * 3.0 - pop * pop * 1.0, 0);
+    cap.rotation.set(pop * 5, 0, pop * 7);
     if (pop <= 0) cap.position.set(0, CAP_Y, 0);
     root.updateMatrixWorld(true);
 
     // ink level: drains out of the mouth after the fall starts
-    const drain = easeOut(seg(v, 0.26, 0.82));
+    const drain = easeOut(seg(p, t1 - span * 0.3, PH.flood[1] - 0.02));
     box.setFromObject(ink);
     const full = box.min.y + (box.max.y - box.min.y) * (INK_TOP / 1.1) * (1 - f * 0.45);
     level.constant = full - (full - box.min.y) * drain;
@@ -159,7 +163,11 @@ export function buildInkPot() {
     camera.updateMatrixWorld(); ndc.copy(wp).project(camera);
     mouth.x = (ndc.x + 1) / 2; mouth.y = (ndc.y + 1) / 2;
     mouth.dx = up.x; mouth.dy = up.y;
-    mouth.flow = ang > 0.9 ? Math.min(1, (ang - 0.9) * 2.5) * (1 - drain) ** 0.4 * (1 - sink) : 0;
+    // while the list shows: a thin trickle with a heavier pour as each step comes in; then all of it
+    let rate = 1;
+    if (p < PH.stepsEnd) rate = 0.3 + 0.7 * Math.max(...PH.pulses.map((c) => Math.exp(-(((p - c) / 0.022) ** 2))));
+    else rate = 0.3 + 0.7 * Math.min(1, (p - PH.stepsEnd) / 0.03);
+    mouth.flow = ang > 0.9 ? Math.min(1, (ang - 0.9) * 2.5) * rate * (1 - drain) ** 0.3 * (1 - sink) : 0;
     return mouth;
   }
 

@@ -2,6 +2,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { initCV } from './cv.js';
+import { PH } from './phases.js';
 
 export function initUI({ onReady, pressKey, setMode }) {
   // ---------- smooth scroll (Lenis) wired into ScrollTrigger ----------
@@ -89,12 +90,12 @@ export function initUI({ onReady, pressKey, setMode }) {
     if (fromScroll) setMode(steps[i].dataset.mode);
   };
   setStep(0, false);
-  // the first STEPS_END of the pin walks the three steps; after that the list fades out and
-  // main.js moves the laptop out and pours the wine (src/wine.js)
-  const STEPS_END = 0.55;
+  // the first STEPS_END of the pin walks the three steps (while the ink pot pours); after that the list fades out,
+  // the ink fills the page and turns into the binder (main.js, timeline in phases.js)
+  const STEPS_END = PH.stepsEnd;
   const list = document.querySelector('.steps-list');
   const stepsPin = ScrollTrigger.create({
-    trigger: '#steps', start: 'top top', end: '+=400%', pin: true,
+    trigger: '#steps', start: 'top top', end: '+=480%', pin: true,
     onUpdate: (s) => {
       setStep(Math.min(2, Math.floor((s.progress / STEPS_END) * 3)));
       const f = Math.min(1, Math.max(0, (s.progress - STEPS_END) / 0.05));

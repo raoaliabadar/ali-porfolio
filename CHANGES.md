@@ -1,5 +1,10 @@
 # Changes
 
+## 2026-12-09: ink pours with the list, then becomes a binder that opens
+- What I do: the ink pot tips over as soon as the section starts and pours a little with each step (Reconcile, Report, Automate), the ink collecting at the bottom under the text.
+- Once the list is done the ink fills the page, then gathers into a leather ring binder ("Binder Notebook", Poly Haven, CC0) on the Toolkit cream. Scrolling on opens the binder, and its two halves move off to the left and right, then the Toolkit follows.
+- The pin is longer (480%) to fit it. Checked at 1440×900 and 390×844, scrolling down and back up; no console errors.
+
 ## 2026-12-07 (4): no photo in the nav
 - Removed the round photo on the right of the nav and the profile card it opened. The nav now ends with "Get my CV" and "Email me"; the photo stays in the hero.
 

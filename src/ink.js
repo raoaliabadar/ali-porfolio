@@ -1,18 +1,16 @@
 import * as THREE from 'three';
 import { LITE } from './lite.js';
+import { PH, seg, smooth } from './phases.js';
 
-// "What I do": the ink pot beside the list (inkpot.js) falls over at the end of the pin and its wine-red ink
-// pours out like water: a glossy stream leaves the mouth and falls under gravity, splashes where it lands,
-// and the page fills up from the bottom with a moving surface. By the end of the pin the ink fills the section,
-// which then carries on as a solid wine-red block into the next one.
+// "What I do": the ink pot beside the list (inkpot.js) tips over and its wine-red ink pours out like water:
+// a glossy stream leaves the mouth and falls under gravity, splashes where it lands, and the ink collects at the
+// bottom with a moving surface, a little more with each step. Once the list is done it fills the page; then the
+// red gathers into a block the size of the closed binder (binder.js), with the Toolkit cream all round it.
 
-export const WINE = '#5a0c1e'; // the colour once the ink fills the section (also set as the section background)
+export const WINE = '#5a0c1e';
 
 const NP = LITE ? 14 : 20;   // points along the stream
 const ND = LITE ? 16 : 28;   // splash drops
-const clamp01 = (v) => Math.min(1, Math.max(0, v));
-const seg = (a, s, e) => clamp01((a - s) / (e - s));
-const smooth = (t) => t * t * (3 - 2 * t);
 
 const VERT = /* glsl */`
 varying vec2 vUv;
@@ -29,8 +27,29 @@ uniform int uNP;
 uniform vec3 uDrops[${ND}];
 uniform int uND;
 uniform vec4 uBox;               // stream + drops bounds (px), to skip far pixels
+uniform float uShrink, uRedA;    // gathering into the binder block (0..1), and that block's opacity
+uniform vec4 uRect;              // the block: centre x, y, half width, half height (px, y up)
 const vec3 WINE = vec3(0.3529, 0.0471, 0.1176);
 const vec3 THIN = vec3(0.62, 0.15, 0.25);
+const vec3 CREAM = vec3(0.9569, 0.9255, 0.8627);
+const vec3 LEATHER = vec3(0.24, 0.14, 0.10);
+
+vec4 gather(vec2 p){
+  // the full window shrinking to the block, its edges still wobbling like liquid until it settles
+  float s = uShrink;
+  vec2 hs = mix(uRes * 0.5 + 40.0 * uS, uRect.zw, s);
+  vec2 c = mix(uRes * 0.5, uRect.xy, s);
+  float r = mix(0.0, 12.0 * uS, s);
+  vec2 q = abs(p - c) - hs + r;
+  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+  float wob = (1.0 - s) * s * 4.0;
+  d += wob * 9.0 * uS * (sin(p.x * 0.018 / uS + uT * 3.0) + sin(p.y * 0.021 / uS - uT * 2.4));
+  float inside = smoothstep(1.0, -1.0, d) * uRedA;
+  vec2 g = (p - c) / max(hs, vec2(1.0));
+  vec3 red = mix(WINE, LEATHER, smoothstep(0.6, 1.0, s)) * (1.08 - 0.16 * length(g) * s);
+  red += vec3(0.9) * 0.07 * smoothstep(-14.0 * uS, 0.0, d) * s; // a soft bright rim as it firms up
+  return vec4(mix(CREAM, red, inside), 1.0);
+}
 
 float smin(float a, float b, float k){ float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -46,6 +65,7 @@ float surfaceY(float x){
 
 void main(){
   vec2 p = vUv * uRes;
+  if (uShrink > 0.0) { vec4 g = gather(p); gl_FragColor = vec4(g.rgb * uFade, uFade); return; }
   float sy = surfaceY(p.x);
   float dPool = p.y - sy;
   float d = dPool, dStream = 1e5, across = 0.0, along = 0.0;
@@ -115,6 +135,7 @@ export function buildInk(renderer) {
       uWave: { value: 0 }, uFade: { value: 0 }, uImp: { value: new THREE.Vector2(0, 0) },
       uPts: { value: pts }, uNP: { value: 0 }, uDrops: { value: drops }, uND: { value: 0 },
       uBox: { value: new THREE.Vector4() },
+      uShrink: { value: 0 }, uRedA: { value: 1 }, uRect: { value: new THREE.Vector4() },
     },
     transparent: true, depthTest: false, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -129,21 +150,34 @@ export function buildInk(renderer) {
   const live = []; // splash drops: { x, y, vx, vy, r }
   let fade = 0, head = 0, dry = 0, spawn = 0;
 
-  // progress: the steps pin (0..1); v: its last 45% (0..1, smoothed). Returns true while the layer is on screen.
-  function update(dt, t, progress, v) {
+  // progress: the steps pin (raw); p: the same, smoothed; rect: the closed binder on screen (CSS px).
+  // Returns true while the layer is on screen.
+  function update(dt, t, progress, p, rect) {
     const want = progress > 0.002 && progress < 1.0001;
     fade += ((want ? 1 : 0) - fade) * Math.min(1, dt * 6);
     renderer.getDrawingBufferSize(size);
     const W = size.x, Hh = size.y, S = Hh / 900;
-    // the ink level climbs from below the screen to past its top, tied to the scroll
-    const fill = seg(v, 0.33, 0.95);
-    const level = Hh * (-0.04 + 1.16 * Math.pow(fill, 1.15));
+    const u = mat.uniforms;
+    // the ink level: a low pool under the list while it shows, then up past the top of the window
+    const level = Hh * (-0.04 + 0.16 * smooth(seg(p, PH.rise)) + 1.06 * Math.pow(seg(p, PH.flood), 1.2));
     const flow = pour.flow;
     if ((!want && fade < 0.01) || (flow <= 0 && level < -Hh * 0.02 && !live.length)) {
       layer.visible = false; head = 0; live.length = 0;
       return false;
     }
     layer.visible = true;
+
+    // gathering into the binder: the red block shrinks onto the closed binder, the cream comes in round it
+    const shrink = seg(p, PH.shrink);
+    u.uShrink.value = shrink > 0 ? Math.max(shrink, 1e-3) : 0;
+    if (shrink > 0) {
+      const k = W / innerWidth;
+      u.uRect.value.set((rect.x + rect.w / 2) * k, Hh - (rect.y + rect.h / 2) * k, (rect.w / 2) * k, (rect.h / 2) * k);
+      u.uRedA.value = 1 - seg(p, [PH.binderIn[1] - 0.005, PH.open[0] + 0.01]);
+      u.uRes.value.set(W, Hh); u.uS.value = S; u.uT.value = t; u.uFade.value = fade;
+      head = 0; live.length = 0;
+      return true;
+    }
     const h = Math.min(dt, 1 / 30);
 
     // ---------- the stream: a thrown arc from the mouth down to the surface ----------
@@ -204,7 +238,6 @@ export function buildInk(renderer) {
     for (let i = 0; i < np; i++) grow(pts[i].x, pts[i].y, pts[i].z + 24 * S);
     live.forEach((d) => grow(d.x, d.y, d.r + 16 * S));
 
-    const u = mat.uniforms;
     u.uRes.value.set(W, Hh); u.uS.value = S; u.uLevel.value = level; u.uT.value = t;
     u.uWave.value = 0.5 + 0.5 * Math.min(1, flow * 2);
     u.uImp.value.set(hitX, landed ? flow : 0);

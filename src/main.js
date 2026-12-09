@@ -7,8 +7,10 @@ import { buildLaptop } from './laptop.js';
 import { Calculator } from './calc.js';
 import { initUI } from './ui.js';
 import { LITE } from './lite.js';
-import { buildInk, WINE } from './ink.js';
+import { buildInk } from './ink.js';
 import { buildInkPot } from './inkpot.js';
+import { buildBinder } from './binder.js';
+import { CREAM } from './phases.js';
 
 gsap.registerPlugin(ScrollTrigger);
 gsap.ticker.lagSmoothing(0);
@@ -50,8 +52,10 @@ const ink = buildInk(renderer);
 scene.add(ink.layer);
 const inkPot = buildInkPot();
 scene.add(inkPot.group);
+const binder = buildBinder();
+scene.add(binder.group);
 const stepsEl = document.getElementById('steps');
-let stepsWine = false;
+let stepsDone = false;
 
 const calc3d = buildCalculator();
 const calcPivot = new THREE.Group();
@@ -334,9 +338,9 @@ function tick() {
   if (namePtrOn && asm.v < 0.3) { raycaster.setFromCamera(namePtr, camera); laptop.setPointer(raycaster.ray); } else laptop.setPointer(null);
   const open = laptop.assemble(asm.v, t, intro.v);
   const lp = heroOut.scrollTrigger.progress > 0 ? L : P.hero; // until the hero leaves, use the live fitted pose
-  // end of the steps pin: the ink floods the section
+  // the steps pin, smoothed: drives the pot, the ink and the binder (timeline in phases.js)
   // (driven from the pin's progress: start/end offsets inside a pinned trigger get shifted by the pin)
-  follow(dive, seg(stepsPin.progress, 0.55, 1), dt);
+  follow(dive, stepsPin.progress, dt);
   const e = ease(Math.min(1, asm.v / 0.9));
   VK.forEach((k) => { V[k] = P.kit[k] + (lp[k] - P.kit[k]) * e; });
   // the laptop only lives in the hero: it rises away as the next section comes up
@@ -348,15 +352,18 @@ function tick() {
   lapPivot.rotation.y += mouse.sx * 0.35 * (1 - e); lapPivot.rotation.x += mouse.sy * 0.3 * (1 - e);
   laptop.lidPivot.rotation.x = -lp.lid * 1.88 * open;
   lapPivot.updateMatrixWorld(true);
-  // the ink (src/ink.js); once it fills the window and the pin is over, the section itself takes the wine colour
-  // and scrolls away with it (keyed to the pin: the smoothed dive.v can stop just short of 1 on slow phones)
-  const poured = stepsPin.progress >= 1 && dive.v > 0.97;
+  // the ink (src/ink.js) and the binder it turns into (src/binder.js); once the binder has parted and the pin
+  // is over, the section itself takes the Toolkit cream and runs on into it (keyed to the pin: the smoothed
+  // dive.v can stop just short of 1 on slow phones)
+  const done = stepsPin.progress >= 1 && dive.v > 0.97;
   follow(potIn, potTrigger.progress, dt);
-  Object.assign(ink.pour, inkPot.update(dive.v, poured ? 0 : potIn.v, t, mob, camera, mouse.sx));
+  Object.assign(ink.pour, inkPot.update(dive.v, done ? 0 : potIn.v, t, mob, camera, mouse.sx));
   const potOn = inkPot.group.visible;
-  const wineOn = !poured && ink.update(dt, t, stepsPin.progress, dive.v, mob);
-  if (poured) ink.layer.visible = false;
-  if (poured !== stepsWine) { stepsWine = poured; stepsEl.style.backgroundColor = poured ? WINE : ''; }
+  const rect = binder.update(done ? 1 : dive.v, t, mob, viewW, window.innerHeight);
+  const binderOn = binder.group.visible;
+  const wineOn = !done && ink.update(dt, t, stepsPin.progress, dive.v, rect);
+  if (done) ink.layer.visible = false;
+  if (done !== stepsDone) { stepsDone = done; stepsEl.style.backgroundColor = done ? CREAM : ''; }
   // the screen powers on (and boots) once the lid is mostly open; skip drawing while off screen
   const on = open > 0.97 && intro.v < 0.6;
   if (on && !powered) bootAt = heroPin.progress < 1 ? t : t - 9; // the boot screen only plays in the hero
@@ -397,7 +404,7 @@ function tick() {
   }
 
   // nothing 3D in view (Toolkit, work, numbers, contact): skip the GPU work, after one frame to clear the canvas
-  const show = lapOnScreen || wineOn || potOn || Math.abs(mob ? C.my : C.y) < 6;
+  const show = lapOnScreen || wineOn || potOn || binderOn || Math.abs(mob ? C.my : C.y) < 6;
   if (show || drawn) renderer.render(scene, camera);
   drawn = show;
   requestAnimationFrame(tick);
