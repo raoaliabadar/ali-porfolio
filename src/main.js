@@ -7,7 +7,7 @@ import { buildLaptop } from './laptop.js';
 import { Calculator } from './calc.js';
 import { initUI } from './ui.js';
 import { LITE } from './lite.js';
-import { buildWine, WINE } from './wine.js';
+import { buildInk, WINE } from './ink.js';
 
 gsap.registerPlugin(ScrollTrigger);
 gsap.ticker.lagSmoothing(0);
@@ -45,8 +45,8 @@ laptop.group.position.set(0, -0.05, -0.2);
 lapPivot.add(laptop.group);
 scene.add(lapPivot);
 
-const wine = buildWine();
-scene.add(wine.group);
+const ink = buildInk(renderer);
+scene.add(ink.layer);
 const stepsEl = document.getElementById('steps');
 let stepsWine = false;
 
@@ -64,8 +64,6 @@ const P = {
   // where the laptop comes in from for the steps section (set in layoutPoses: from above on desktop, from the side on phones)
   enter: { x: 2.2, y: 6.5, z: -2, rx: -0.3, ry: -1.2, rz: 0.2, lid: 0.9, ds: 1, mx: -4.6, my: -2.2, ms: 0.55 },
   steps: { x: 1.95, y: -0.7, z: 0.9, rx: 0.3, ry: -0.42, rz: 0, lid: 1, ds: 1, mx: 0, my: -2.2, ms: 0.55 },
-  // end of the steps pin: the laptop leaves to the right to make room for the wine glass (set in layoutPoses)
-  away: { x: 9, y: -0.7, z: 0.9, rx: 0.3, ry: -1, rz: -0.15, lid: 1, ds: 1, mx: 5, my: -2.2, ms: 0.55 },
   cBelow: { x: 2.4, y: -6.5, z: 1, rx: 1.6, ry: -0.8, rz: 0.3, ds: 1, mx: 0, my: -6.5, ms: 0.7 },
   cOn: { x: 2.2, y: -0.15, z: 1.2, rx: 1.15, ry: -0.28, rz: 0.08, ds: 1, mx: 0, my: -1.25, ms: 0.66 },
   cAbove: { x: 2.4, y: 6.5, z: 0, rx: 0.4, ry: 0.6, rz: -0.2, ds: 1, mx: 0, my: 6.5, ms: 0.7 },
@@ -142,7 +140,6 @@ function layoutPoses() {
     fitKit({ x0: kn.left, x1: kn.right, y0: kn.top, y1: kn.bottom }, false, 9);
     P.up.x = P.steps.x; P.up.ds = P.hero.ds;
     Object.assign(P.enter, P.up);
-    Object.assign(P.away, { ...P.steps, x: P.steps.x + 7, ry: P.steps.ry - 0.6, rz: -0.15 });
   } else {
     const badge = rel(hero.querySelector('.hero-photo'), hero); // the photo card is the first thing under the name on phones
     const heroBand = { x0: vw * 0.05, x1: vw * 0.95, y0: 66, y1: badge.top - 18 };
@@ -160,7 +157,6 @@ function layoutPoses() {
     const ctext = rel(calcSec.querySelector('.calc-text'), calcSec);
     fitPose(calcPivot, [calc3d.inner.children[0]], P.cOn, { x0: vw * 0.1, x1: vw * 0.9, y0: ctext.bottom + 30, y1: vh - 24 }, true, 0.7);
     Object.assign(P.cAbove, { mx: 4.6, my: P.cOn.my, ms: P.cOn.ms });
-    Object.assign(P.away, { mx: 5, my: P.steps.my, ms: P.steps.ms, z: P.steps.z, rx: P.steps.rx, ry: P.steps.ry - 0.6, rz: -0.15, lid: 1 });
   }
 }
 
@@ -285,7 +281,6 @@ const pose = (from, to, trigger, start, end, target) => {
 };
 const heroOut = pose(P.hero, P.up, '#unify', 'top bottom', 'top top', L);
 // phones: start once the text is nearly in place, rising with it, so the laptop never crosses it
-pose(P.enter, P.steps, '#steps', () => (isMobile() ? 'top 14%' : 'top bottom'), 'top top', L);
 pose(P.cBelow, P.cOn, '#calc', 'top bottom', 'top top', C);
 pose(P.cOn, P.cAbove, '#numbers', 'top 90%', 'top 10%', C);
 ScrollTrigger.addEventListener('refreshInit', layoutPoses);
@@ -331,19 +326,14 @@ function tick() {
   follow(asm, heroPin.progress, dt);
   if (namePtrOn && asm.v < 0.3) { raycaster.setFromCamera(namePtr, camera); laptop.setPointer(raycaster.ray); } else laptop.setPointer(null);
   const open = laptop.assemble(asm.v, t, intro.v);
-  let lp = heroOut.scrollTrigger.progress > 0 ? L : P.hero; // until the hero leaves, use the live fitted pose
-  // end of the steps pin: the laptop leaves, a wine glass comes in and pours onto the section
+  const lp = heroOut.scrollTrigger.progress > 0 ? L : P.hero; // until the hero leaves, use the live fitted pose
+  // end of the steps pin: the ink floods the section
   // (driven from the pin's progress: start/end offsets inside a pinned trigger get shifted by the pin)
   follow(dive, seg(stepsPin.progress, 0.55, 1), dt);
-  if (dive.v > 0) {
-    const k = ease(seg(dive.v, 0, 0.2));
-    VK.forEach((key) => { W[key] = lp[key] + (P.away[key] - lp[key]) * k; });
-    W.lid = lp.lid;
-    lp = W;
-  }
   const e = ease(Math.min(1, asm.v / 0.9));
   VK.forEach((k) => { V[k] = P.kit[k] + (lp[k] - P.kit[k]) * e; });
-  lapPivot.visible = dive.v < 0.2;
+  // the laptop only lives in the hero: it rises away as the next section comes up
+  lapPivot.visible = heroOut.scrollTrigger.progress < 1;
   apply(lapPivot, V, mob, Math.sin(t * 1.1) * 0.04 - intro.v * 0.8);
   lapPivot.rotation.y += mouse.sx * 0.2 + intro.v * 0.3;
   lapPivot.rotation.x += mouse.sy * 0.1;
@@ -351,12 +341,11 @@ function tick() {
   lapPivot.rotation.y += mouse.sx * 0.35 * (1 - e); lapPivot.rotation.x += mouse.sy * 0.3 * (1 - e);
   laptop.lidPivot.rotation.x = -lp.lid * 1.88 * open;
   lapPivot.updateMatrixWorld(true);
-  // the pour; once the spill covers the window and the pin is over, the section itself takes the wine colour
+  // the ink (src/ink.js); once it fills the window and the pin is over, the section itself takes the wine colour
   // and scrolls away with it (keyed to the pin: the smoothed dive.v can stop just short of 1 on slow phones)
   const poured = stepsPin.progress >= 1 && dive.v > 0.97;
-  camera.updateMatrixWorld();
-  const wineOn = !poured && wine.update(dive.v, t, mob, camera, renderer);
-  if (poured) wine.group.visible = false;
+  const wineOn = !poured && ink.update(dt, t, stepsPin.progress, dive.v, mob);
+  if (poured) ink.layer.visible = false;
   if (poured !== stepsWine) { stepsWine = poured; stepsEl.style.backgroundColor = poured ? WINE : ''; }
   // the screen powers on (and boots) once the lid is mostly open; skip drawing while off screen
   const on = open > 0.97 && intro.v < 0.6;
