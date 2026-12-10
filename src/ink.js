@@ -5,7 +5,7 @@ import { PH, seg, smooth } from './phases.js';
 // "What I do": the ink pot beside the list (inkpot.js) tips over and its wine-red ink pours out like water:
 // a glossy stream leaves the mouth and falls under gravity, splashes where it lands, and the ink collects at the
 // bottom with a moving surface, a little more with each step. Once the list is done it fills the page; then the
-// red gathers into a block the size of the closed binder (binder.js), with the Toolkit cream all round it.
+// red gathers into a block the size of the closed folder (folder.js), with the Toolkit cream all round it.
 
 export const WINE = '#5a0c1e';
 
@@ -27,7 +27,7 @@ uniform int uNP;
 uniform vec3 uDrops[${ND}];
 uniform int uND;
 uniform vec4 uBox;               // stream + drops bounds (px), to skip far pixels
-uniform float uShrink, uRedA;    // gathering into the binder block (0..1), and that block's opacity
+uniform float uShrink, uRedA;    // gathering into the folder block (0..1), and that block's opacity
 uniform vec4 uRect;              // the block: centre x, y, half width, half height (px, y up)
 const vec3 WINE = vec3(0.3529, 0.0471, 0.1176);
 const vec3 THIN = vec3(0.62, 0.15, 0.25);
@@ -150,7 +150,7 @@ export function buildInk(renderer) {
   const live = []; // splash drops: { x, y, vx, vy, r }
   let fade = 0, head = 0, dry = 0, spawn = 0;
 
-  // progress: the steps pin (raw); p: the same, smoothed; rect: the closed binder on screen (CSS px).
+  // progress: the steps pin (raw); p: the same, smoothed; rect: the closed folder on screen (CSS px).
   // Returns true while the layer is on screen.
   function update(dt, t, progress, p, rect) {
     const want = progress > 0.002 && progress < 1.0001;
@@ -167,13 +167,13 @@ export function buildInk(renderer) {
     }
     layer.visible = true;
 
-    // gathering into the binder: the red block shrinks onto the closed binder, the cream comes in round it
+    // gathering into the folder: the red block shrinks onto the closed folder, the cream comes in round it
     const shrink = seg(p, PH.shrink);
     u.uShrink.value = shrink > 0 ? Math.max(shrink, 1e-3) : 0;
     if (shrink > 0) {
       const k = W / innerWidth;
       u.uRect.value.set((rect.x + rect.w / 2) * k, Hh - (rect.y + rect.h / 2) * k, (rect.w / 2) * k, (rect.h / 2) * k);
-      u.uRedA.value = 1 - seg(p, [PH.binderIn[1] - 0.005, PH.open[0] + 0.01]);
+      u.uRedA.value = 1 - seg(p, [PH.folderIn[1] - 0.005, PH.open[0] + 0.01]);
       u.uRes.value.set(W, Hh); u.uS.value = S; u.uT.value = t; u.uFade.value = fade;
       head = 0; live.length = 0;
       return true;

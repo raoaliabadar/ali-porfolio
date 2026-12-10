@@ -91,11 +91,11 @@ export function initUI({ onReady, pressKey, setMode }) {
   };
   setStep(0, false);
   // the first STEPS_END of the pin walks the three steps (while the ink pot pours); after that the list fades out,
-  // the ink fills the page and turns into the binder (main.js, timeline in phases.js)
+  // the ink fills the page and turns into the client folder (main.js, timeline in phases.js)
   const STEPS_END = PH.stepsEnd;
   const list = document.querySelector('.steps-list');
   const stepsPin = ScrollTrigger.create({
-    trigger: '#steps', start: 'top top', end: '+=480%', pin: true,
+    trigger: '#steps', start: 'top top', end: '+=560%', pin: true,
     onUpdate: (s) => {
       setStep(Math.min(2, Math.floor((s.progress / STEPS_END) * 3)));
       const f = Math.min(1, Math.max(0, (s.progress - STEPS_END) / 0.05));

@@ -9,7 +9,7 @@ import { initUI } from './ui.js';
 import { LITE } from './lite.js';
 import { buildInk } from './ink.js';
 import { buildInkPot } from './inkpot.js';
-import { buildBinder } from './binder.js';
+import { buildFolder } from './folder.js';
 import { CREAM } from './phases.js';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -52,8 +52,8 @@ const ink = buildInk(renderer);
 scene.add(ink.layer);
 const inkPot = buildInkPot();
 scene.add(inkPot.group);
-const binder = buildBinder();
-scene.add(binder.group);
+const folder = buildFolder();
+scene.add(folder.group);
 const stepsEl = document.getElementById('steps');
 let stepsDone = false;
 
@@ -338,7 +338,7 @@ function tick() {
   if (namePtrOn && asm.v < 0.3) { raycaster.setFromCamera(namePtr, camera); laptop.setPointer(raycaster.ray); } else laptop.setPointer(null);
   const open = laptop.assemble(asm.v, t, intro.v);
   const lp = heroOut.scrollTrigger.progress > 0 ? L : P.hero; // until the hero leaves, use the live fitted pose
-  // the steps pin, smoothed: drives the pot, the ink and the binder (timeline in phases.js)
+  // the steps pin, smoothed: drives the pot, the ink and the folder (timeline in phases.js)
   // (driven from the pin's progress: start/end offsets inside a pinned trigger get shifted by the pin)
   follow(dive, stepsPin.progress, dt);
   const e = ease(Math.min(1, asm.v / 0.9));
@@ -352,15 +352,15 @@ function tick() {
   lapPivot.rotation.y += mouse.sx * 0.35 * (1 - e); lapPivot.rotation.x += mouse.sy * 0.3 * (1 - e);
   laptop.lidPivot.rotation.x = -lp.lid * 1.88 * open;
   lapPivot.updateMatrixWorld(true);
-  // the ink (src/ink.js) and the binder it turns into (src/binder.js); once the binder has parted and the pin
+  // the ink (src/ink.js) and the folder it turns into (src/folder.js); once the folder has parted and the pin
   // is over, the section itself takes the Toolkit cream and runs on into it (keyed to the pin: the smoothed
   // dive.v can stop just short of 1 on slow phones)
   const done = stepsPin.progress >= 1 && dive.v > 0.97;
   follow(potIn, potTrigger.progress, dt);
   Object.assign(ink.pour, inkPot.update(dive.v, done ? 0 : potIn.v, t, mob, camera, mouse.sx));
   const potOn = inkPot.group.visible;
-  const rect = binder.update(done ? 1 : dive.v, t, mob, viewW, window.innerHeight);
-  const binderOn = binder.group.visible;
+  const rect = folder.update(done ? 1 : dive.v, t, mob, viewW, window.innerHeight);
+  const folderOn = folder.group.visible;
   const wineOn = !done && ink.update(dt, t, stepsPin.progress, dive.v, rect);
   if (done) ink.layer.visible = false;
   if (done !== stepsDone) { stepsDone = done; stepsEl.style.backgroundColor = done ? CREAM : ''; }
@@ -404,7 +404,7 @@ function tick() {
   }
 
   // nothing 3D in view (Toolkit, work, numbers, contact): skip the GPU work, after one frame to clear the canvas
-  const show = lapOnScreen || wineOn || potOn || binderOn || Math.abs(mob ? C.my : C.y) < 6;
+  const show = lapOnScreen || wineOn || potOn || folderOn || Math.abs(mob ? C.my : C.y) < 6;
   if (show || drawn) renderer.render(scene, camera);
   drawn = show;
   requestAnimationFrame(tick);

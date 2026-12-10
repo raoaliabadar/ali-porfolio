@@ -1,17 +1,18 @@
-// "What I do" pin timeline (fractions of the #steps pin), shared by ui.js, main.js, inkpot.js, ink.js and binder.js.
+// "What I do" pin timeline (fractions of the #steps pin), shared by ui.js, main.js, inkpot.js, ink.js and folder.js.
 // The pot tips over at the start and pours a little with each step; once the list is done the ink fills the page,
-// the red gathers into a ring binder, the binder opens and its two halves part left and right onto the Toolkit cream.
+// the red gathers into a manila client folder, it opens, its pages fan out, then its two halves part onto the Toolkit cream.
 export const PH = {
-  stepsEnd: 0.45,          // the list walks its three steps over [0, stepsEnd], then fades out
-  tip: [0.035, 0.075],     // the pot falls onto its side
-  pulses: [0.09, 0.15, 0.3], // a heavier pour as each step comes in
-  rise: [0.05, 0.45],      // the ink level while the list shows (stays low, under the text)
-  flood: [0.47, 0.64],     // then it fills the page
-  sink: [0.58, 0.66],      // the pot goes under
-  shrink: [0.66, 0.75],    // the red gathers into the binder's shape, cream all round
-  binderIn: [0.745, 0.775],  // the binder fades in over the red block
-  open: [0.78, 0.87],      // the front cover swings open
-  apart: [0.87, 0.985],    // the two halves move to the left and right edges and fade
+  stepsEnd: 0.386,          // the list walks its three steps over [0, stepsEnd], then fades out
+  tip: [0.03, 0.064],       // the pot falls onto its side
+  pulses: [0.077, 0.129, 0.257], // a heavier pour as each step comes in
+  rise: [0.043, 0.386],     // the ink level while the list shows (stays low, under the text)
+  flood: [0.403, 0.549],    // then it fills the page
+  sink: [0.497, 0.566],     // the pot goes under
+  shrink: [0.566, 0.643],   // the red gathers into the folder's shape, cream all round
+  folderIn: [0.639, 0.664], // the client folder fades in over the red block
+  open: [0.67, 0.74],       // the cover swings open on its left edge
+  fan: [0.75, 0.88],        // the pages fan out (phones: dealt one at a time)
+  apart: [0.92, 0.99],      // the two halves move to the left and right edges and fade
 };
 
 export const clamp01 = (v) => Math.min(1, Math.max(0, v));

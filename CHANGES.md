@@ -1,5 +1,11 @@
 # Changes
 
+## 2026-12-10: client folder instead of the binder, and the main portfolio's content
+- What I do: the leather binder (its pages were blank) is replaced by a manila client folder modelled in code. The red ink gathers into it, the cover opens on an index, and three typed pages fan out: Services, Accounting, CRM platforms. On phones the pages come up one at a time, large enough to read. Then the halves part onto the Toolkit cream. Pin is 560% so the pages can be read; the steps keep the same scroll length as before.
+- New Services section after Toolkit (also in the nav): the five services, the nine accounting areas and the eight CRM capabilities, plus what was done in HubSpot and Zoho CRM. All copy from the main portfolio (branch-1); no company names, no figures.
+- Selected work: five more cards (05–09: CRM data cleanup, Customer database, Financial reporting, Support workflow, Process improvement), all labelled "Demonstration" as in the main portfolio. The sample figures from the main portfolio were left out.
+- Removed the binder model files (assets/binder, scripts/binder.mjs, src/binder*.js). Checked at 1440×900 and 390×844 (reduced motion on), no console errors, no sideways overflow.
+
 ## 2026-12-09: ink pours with the list, then becomes a binder that opens
 - What I do: the ink pot tips over as soon as the section starts and pours a little with each step (Reconcile, Report, Automate), the ink collecting at the bottom under the text.
 - Once the list is done the ink fills the page, then gathers into a leather ring binder ("Binder Notebook", Poly Haven, CC0) on the Toolkit cream. Scrolling on opens the binder, and its two halves move off to the left and right, then the Toolkit follows.
