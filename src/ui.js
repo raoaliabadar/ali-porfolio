@@ -52,7 +52,7 @@ export function initUI({ onReady, pressKey, setMode }) {
   });
 
   // ---------- 0) HERO: held in place while the laptop assembles from its keys (main.js reads the progress) ----------
-  const heroPin = ScrollTrigger.create({ trigger: '#hero', start: 'top top', end: '+=170%', pin: true });
+  const heroPin = ScrollTrigger.create({ trigger: '#hero', start: 'top top', end: '+=120%', pin: true });
 
   // ---------- 1) UNIFY: pinned statement, letters light up, cards float past ----------
   const h = document.getElementById('unifyText');
@@ -68,7 +68,7 @@ export function initUI({ onReady, pressKey, setMode }) {
     });
   };
   wrapChars(h);
-  const utl = gsap.timeline({ scrollTrigger: { trigger: '#unify', start: 'top top', end: '+=140%', pin: true, scrub: 0.8 } });
+  const utl = gsap.timeline({ scrollTrigger: { trigger: '#unify', start: 'top top', end: '+=100%', pin: true, scrub: 0.8 } });
   utl.to('#unifyText .ch', { opacity: 1, stagger: 0.04, ease: 'none', duration: 0.4 }, 0);
   // on phones the cards stay in the space above and below the heading, so they never cover it
   const phone = matchMedia('(max-width:860px)').matches;
@@ -95,7 +95,7 @@ export function initUI({ onReady, pressKey, setMode }) {
   const STEPS_END = PH.stepsEnd;
   const list = document.querySelector('.steps-list');
   const stepsPin = ScrollTrigger.create({
-    trigger: '#steps', start: 'top top', end: '+=560%', pin: true,
+    trigger: '#steps', start: 'top top', end: '+=400%', pin: true,
     onUpdate: (s) => {
       setStep(Math.min(2, Math.floor((s.progress / STEPS_END) * 3)));
       const f = Math.min(1, Math.max(0, (s.progress - STEPS_END) / 0.05));
@@ -143,7 +143,7 @@ export function initUI({ onReady, pressKey, setMode }) {
   });
 
   // ---------- CALC: held in place while the calculator builds itself (main.js reads the progress) ----------
-  const calcPin = ScrollTrigger.create({ trigger: '#calc', start: 'top top', end: '+=160%', pin: true });
+  const calcPin = ScrollTrigger.create({ trigger: '#calc', start: 'top top', end: '+=110%', pin: true });
 
   // ---------- counters ----------
   document.querySelectorAll('[data-count]').forEach((el) => {
