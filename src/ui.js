@@ -128,6 +128,47 @@ export function initUI({ onReady, pressKey, setMode }) {
   });
   gsap.from('.sk', { y: 80, opacity: 0, duration: 1, stagger: 0.1, ease: 'power3.out', scrollTrigger: { trigger: '.skill-grid', start: 'top 85%' } });
 
+  // ---------- services: rolodex ----------
+  // The stage (heading + cards) is pinned; the five cards hang on a rail. Each stretch of the scroll flips the
+  // front card towards the viewer and down past the rail, and the next card straightens up behind it.
+  const svcSec = document.getElementById('services');
+  svcSec.classList.add('rolo');
+  const deck = svcSec.querySelector('.svc-list');
+  const cards = [...deck.querySelectorAll('.svc')];
+  deck.insertAdjacentHTML('beforeend', '<div class="rolo-rail" aria-hidden="true"></div><div class="rolo-base" aria-hidden="true"></div>');
+  deck.insertAdjacentHTML('afterend', '<div class="rolo-dots" aria-hidden="true">' + cards.map(() => '<i></i>').join('') + '</div>');
+  const dots = [...svcSec.querySelectorAll('.rolo-dots i')];
+  const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  const setDeck = (pr) => {
+    const n = cards.length;
+    const f = Math.min(n - 1, Math.max(0, pr * (n - 0.5) - 0.2)); // a short rest on the first and the last card
+    cards.forEach((c, i) => {
+      let rx, y = 0, op = 1;
+      if (f > i) { const t = smooth((f - i - 0.12) / 0.76); rx = -172 * t; y = 26 * t; op = 1 - smooth((t - 0.7) / 0.3); } // flipping / flipped
+      else { rx = Math.min(4, i - f) * 7; y = -Math.min(4, i - f) * 9; } // waiting behind, leaning back a little more each
+      gsap.set(c, { xPercent: -50, rotationX: rx, y, opacity: op, z: f > i ? 0 : -Math.min(4, i - f) * 14 });
+      c.style.zIndex = rx < -90 ? 30 + i : f > i ? 50 + i : 40 - i; // once past upright it drops behind the rail
+      c.classList.toggle('back', rx < -90);
+    });
+    const on = Math.round(f);
+    dots.forEach((d, k) => d.classList.toggle('on', k === on));
+  };
+  setDeck(0);
+  ScrollTrigger.create({
+    trigger: svcSec.querySelector('.rolo-stage'), start: 'top top', end: () => '+=' + Math.round(window.innerHeight * 0.75 * (cards.length - 0.5)),
+    pin: true, invalidateOnRefresh: true, onUpdate: (st) => setDeck(st.progress),
+  });
+
+  document.getElementById('services').classList.add('ticks');
+  document.querySelectorAll('#services .ops-card').forEach((c) => {
+    const items = [...c.querySelectorAll('li')];
+    ScrollTrigger.create({
+      trigger: c, start: 'top 75%', end: () => '+=' + Math.max(window.innerHeight * 0.8, c.offsetHeight * 0.9), invalidateOnRefresh: true,
+      onUpdate: (s) => { const n = Math.round(s.progress * items.length); items.forEach((li, k) => li.classList.toggle('on', k < n)); },
+      onLeave: () => items.forEach((li) => li.classList.add('on')),
+    });
+  });
+
   // ---------- 3) WORK: horizontal pinned scroll ----------
   const trackH = document.querySelector('.track-h');
   const dist = () => trackH.scrollWidth - window.innerWidth;

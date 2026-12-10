@@ -162,23 +162,49 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
 
 /* ---------- services (from the main portfolio's content) ---------- */
 .services{padding:var(--sec) 0;background:var(--bg)}
-.svc-list{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--gap)}
-.svc{grid-column:span 2;display:flex;flex-direction:column;gap:12px;padding:24px;border-radius:var(--tile);background:var(--tint);border:1px solid var(--line)}
-.svc:nth-child(-n+2){grid-column:span 3}
-.svc>div{display:flex;flex-direction:column;flex:1}
-.svc .no{font:600 13px var(--display);color:var(--accent)}
-.svc h3{font-size:clamp(22px,1.9vw,28px);line-height:1.05}
-.svc p{font:500 15px/1.55 var(--body);color:var(--ink2);max-width:520px}
-.svc .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:16px}
-.svc .tags span{font:600 12px var(--body);padding:6px 11px;border-radius:99px;background:#fff;border:1px solid var(--line)}
-.ops{display:grid;grid-template-columns:1fr;gap:var(--gap);margin-top:var(--gap)}
-.ops-card{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,2fr);grid-template-rows:auto auto 1fr;column-gap:clamp(28px,4vw,56px);align-content:start;background:var(--cream);border-radius:var(--tile);padding:clamp(26px,2.8vw,40px)}
+/* without JS the services are a plain list of cards; ui.js adds .rolo and turns them into a rolodex */
+.svc-list{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+.svc{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px 36px;align-content:start;padding:28px 32px 44px;border-radius:16px;background:#fff;border:1px solid rgba(29,26,22,.14)}
+.svc .no{font:600 14px var(--display);color:var(--accent);grid-column:1/3}
+.svc h3{font-size:clamp(30px,3vw,46px);line-height:1}
+.svc>div{display:flex;flex-direction:column}
+.svc p{font:500 16px/1.6 var(--body);color:var(--ink2)}
+.svc .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:18px}
+.svc .tags span{font:600 12.5px var(--body);padding:6px 12px;border-radius:99px;background:var(--tint);border:1px solid var(--line)}
+.ops{display:grid;gap:var(--gap);margin-top:var(--gap)}
+/* ---- rolodex: index cards hinged on a rail; scrolling flips the front card towards you and down ---- */
+.rolo .rolo-stage{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:84px 0 24px}
+.rolo .sec-head{margin-bottom:18px}
+.rolo .svc-list{display:block;position:relative;height:min(440px,calc(100vh - 290px));min-height:380px;perspective:1500px;perspective-origin:50% 0;overflow:hidden}
+.rolo .svc{position:absolute;left:50%;bottom:62px;width:min(820px,100%);height:min(300px,calc(100% - 110px));margin:0;padding:34px 38px 46px;border-radius:14px 14px 10px 10px;transform-origin:50% 100%;backface-visibility:visible;
+  background:#fffdf8 repeating-linear-gradient(transparent 0 33px,rgba(138,106,61,.1) 33px 34px) 0 100% /100% 72px no-repeat;
+  box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 24px 40px -28px rgba(40,30,16,.45);will-change:transform}
+/* the punched slots that hold an index card on the rail */
+.svc::before,.svc::after{content:"";position:absolute;bottom:12px;width:52px;height:13px;border-radius:7px;background:var(--cream2);box-shadow:inset 0 2px 3px rgba(40,30,16,.25)}
+.svc::before{left:34%}.svc::after{right:34%}
+.rolo .svc .no{position:absolute;top:-30px;height:31px;padding:7px 16px 0;border:1px solid rgba(29,26,22,.14);border-bottom:0;border-radius:10px 10px 0 0;background:#fffdf8;font-size:15px}
+.rolo .svc:nth-child(1) .no{left:24px}.rolo .svc:nth-child(2) .no{left:22%}.rolo .svc:nth-child(3) .no{left:42%}.rolo .svc:nth-child(4) .no{left:62%}.rolo .svc:nth-child(5) .no{right:24px}
+.rolo .svc h3{align-self:start;font-size:clamp(34px,3.6vw,56px)}
+.rolo .svc.back>*{visibility:hidden}
+.rolo .svc-list{overflow:visible;clip-path:inset(-60px -100vw 0 -100vw)}
+.rolo-rail{position:absolute;left:50%;bottom:40px;width:min(900px,104%);height:22px;transform:translateX(-50%);z-index:45;border-radius:11px;background:linear-gradient(#4a443b,#1d1a16 60%,#3a342c);box-shadow:0 10px 18px -8px rgba(29,26,22,.6)}
+.rolo-rail::before,.rolo-rail::after{content:"";position:absolute;top:-9px;width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#d9c49d,#8a6a3d 55%,#5b4630);box-shadow:0 6px 12px -4px rgba(29,26,22,.6)}
+.rolo-rail::before{left:-20px}.rolo-rail::after{right:-20px}
+.rolo-base{position:absolute;left:50%;bottom:0;width:min(560px,70%);height:42px;transform:translateX(-50%);z-index:44;background:linear-gradient(#2c2720,#1d1a16);clip-path:polygon(12% 0,88% 0,100% 100%,0 100%);border-radius:4px}
+.rolo-dots{display:flex;justify-content:center;gap:8px;margin-top:16px}
+.rolo-dots i{width:8px;height:8px;border-radius:50%;background:rgba(29,26,22,.18);transition:background .3s,transform .3s}
+.rolo-dots i.on{background:var(--accent);transform:scale(1.35)}
+.ops-card{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,2fr);grid-template-rows:auto auto 1fr;column-gap:clamp(28px,4vw,56px);align-content:start;background:var(--cream);border-radius:28px;border:1px solid var(--line);padding:clamp(26px,2.8vw,40px)}
 .ops-card h3{grid-column:1;font-size:clamp(26px,2.2vw,34px);line-height:1.04}
 .ops-card h3 em{font-style:normal;color:var(--accent)}
 .ops-card>p{grid-column:1;font:500 15px/1.6 var(--body);color:var(--ink2);margin:12px 0 0;max-width:480px}
 .ops-card ul{grid-column:2;grid-row:1/4;list-style:none;margin:0;padding:0;columns:2;column-gap:28px}
 .ops-card li{break-inside:avoid;display:grid;grid-template-columns:22px 1fr;gap:8px;padding:12px 0;border-top:1px solid rgba(29,26,22,.12);font:600 14.5px/1.4 var(--body)}
 .ops-card li::before{content:'\2713';color:var(--accent);font-weight:700}
+/* with JS the items tick on one by one as the card scrolls in */
+.ticks .ops-card li{opacity:.28;transition:opacity .45s}
+.ticks .ops-card li::before{transform:scale(.4);opacity:0;transition:transform .45s cubic-bezier(.3,1.6,.5,1),opacity .3s}
+.ticks .ops-card li.on{opacity:1}.ticks .ops-card li.on::before{transform:none;opacity:1}
 .ops-card li small{display:block;font:500 13.5px/1.5 var(--body);color:var(--ink2);margin-top:3px}
 .ops-card .note{grid-column:1;align-self:start;margin-top:20px;padding:16px 18px;border-radius:16px;background:#fff;font:500 14.5px/1.55 var(--body);color:var(--ink2)}
 .ops-card .note b{color:var(--ink)}
@@ -186,7 +212,15 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
 .c5{background:#5b4630}.c6{background:var(--accent)}.c7{background:#3a2e20}.c8{background:#9a7646}.c9{background:var(--ink)}
 @media (max-width:860px){
   .svc-list{grid-template-columns:1fr}
-  .svc,.svc:nth-child(-n+2){grid-column:auto;padding:20px}
+  .svc{grid-template-columns:1fr;padding:22px 20px 42px}.svc>div{grid-column:1}
+  .ops-card{border-radius:24px}
+  .rolo .rolo-stage{padding:76px 0 16px}
+  .rolo .sec-head p{font-size:14.5px}
+  .rolo .svc-list{height:calc(100svh - 330px);min-height:420px;perspective:900px}
+  .rolo .svc{width:100%;padding:26px 20px 40px}
+  .rolo .svc h3{font-size:30px}.rolo .svc p{font-size:15px}
+  .rolo .svc:nth-child(2) .no{left:20%}.rolo .svc:nth-child(3) .no{left:38%}.rolo .svc:nth-child(4) .no{left:56%}
+  .rolo-rail{width:calc(100% - 40px)}
   .ops-card{display:block;padding:24px 20px}
   .ops-card>p{margin-bottom:18px}
   .ops-card ul{columns:1}
@@ -335,8 +369,6 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
   .fcard:nth-of-type(4){right:5%!important;bottom:22%!important;top:auto!important;left:auto!important}
 }
 @media (min-width:600px) and (max-width:860px){
-  .svc-list{grid-template-columns:1fr 1fr}
-  .svc:last-child{grid-column:1/3}
   .ops-card ul{columns:2}
 }
 /* short phones: a smaller photo card leaves the laptop room to build above it */
@@ -476,16 +508,18 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
   <!-- SERVICES: services, accounting areas and CRM capabilities -->
 <section class="services" id="services">
 <div class="wrap">
+<div class="rolo-stage">
 <div class="sec-head"><h2>Services.</h2><p>I keep financial records, billing and customer data accurate and organised, and I automate CRM workflows so teams spend less time on manual work.</p></div>
 <div class="svc-list">
-<div class="svc reveal"><span class="no">01</span><h3>Invoicing &amp; Billing</h3><div><p>Preparing accurate invoices, running monthly billing cycles and keeping every charge traceable.</p><div class="tags"><span>Invoices</span><span>Monthly billing</span><span>Follow-ups</span></div></div></div>
-<div class="svc reveal"><span class="no">02</span><h3>Financial Records</h3><div><p>Maintaining organised financial records, transactions and expenses, verified and easy to audit.</p><div class="tags"><span>Records</span><span>Transactions</span><span>Expenses</span></div></div></div>
-<div class="svc reveal"><span class="no">03</span><h3>CRM &amp; Automation</h3><div><p>Setting up CRM workflows and automating business processes so teams spend less time on manual work.</p><div class="tags"><span>Workflows</span><span>Automation</span><span>Configuration</span></div></div></div>
-<div class="svc reveal"><span class="no">04</span><h3>Customer Data</h3><div><p>Managing client records and communication history so every team works from the same accurate data.</p><div class="tags"><span>Client records</span><span>Cleanup</span><span>Communication</span></div></div></div>
-<div class="svc reveal"><span class="no">05</span><h3>Reporting</h3><div><p>Turning spreadsheets and CRM data into clear reports, and tidying the processes behind them.</p><div class="tags"><span>Reports</span><span>Spreadsheets</span><span>Process improvement</span></div></div></div>
+<div class="svc"><span class="no">01</span><h3>Invoicing &amp; Billing</h3><div><p>Preparing accurate invoices, running monthly billing cycles and keeping every charge traceable.</p><div class="tags"><span>Invoices</span><span>Monthly billing</span><span>Follow-ups</span></div></div></div>
+<div class="svc"><span class="no">02</span><h3>Financial Records</h3><div><p>Maintaining organised financial records, transactions and expenses, verified and easy to audit.</p><div class="tags"><span>Records</span><span>Transactions</span><span>Expenses</span></div></div></div>
+<div class="svc"><span class="no">03</span><h3>CRM &amp; Automation</h3><div><p>Setting up CRM workflows and automating business processes so teams spend less time on manual work.</p><div class="tags"><span>Workflows</span><span>Automation</span><span>Configuration</span></div></div></div>
+<div class="svc"><span class="no">04</span><h3>Customer Data</h3><div><p>Managing client records and communication history so every team works from the same accurate data.</p><div class="tags"><span>Client records</span><span>Cleanup</span><span>Communication</span></div></div></div>
+<div class="svc"><span class="no">05</span><h3>Reporting</h3><div><p>Turning spreadsheets and CRM data into clear reports, and tidying the processes behind them.</p><div class="tags"><span>Reports</span><span>Spreadsheets</span><span>Process improvement</span></div></div></div>
+</div>
 </div>
 <div class="ops">
-<div class="ops-card reveal"><h3>Financial operations, <em>done</em> carefully.</h3><p>The day-to-day work that keeps money moving correctly: preparing invoices, following up on payments and supporting reconciliation.</p>
+<div class="ops-card"><h3>Financial operations, <em>done</em> carefully.</h3><p>The day-to-day work that keeps money moving correctly: preparing invoices, following up on payments and supporting reconciliation.</p>
 <ul>
 <li><span>Invoice preparation &amp; management<small>Accurate invoices, issued on time and tracked to payment.</small></span></li>
 <li><span>Billing &amp; payment tracking<small>Monitoring what’s billed, paid and outstanding.</small></span></li>
@@ -497,7 +531,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;font-weight:600}
 <li><span>Monthly billing operations<small>Running recurring billing cycles reliably every month.</small></span></li>
 <li><span>Follow-ups &amp; reconciliation support<small>Chasing overdue payments and helping match records to statements.</small></span></li>
 </ul></div>
-<div class="ops-card reveal"><h3>CRM systems that <em>stay</em> clean.</h3><p>Hands-on experience on client CRM projects: setting up workflows, automating business processes, managing client information and helping businesses run their day-to-day operations more smoothly.</p>
+<div class="ops-card"><h3>CRM systems that <em>stay</em> clean.</h3><p>Hands-on experience on client CRM projects: setting up workflows, automating business processes, managing client information and helping businesses run their day-to-day operations more smoothly.</p>
 <ul>
 <li><span>CRM administration &amp; configuration<small>Setting up fields, stages, users and views so the system matches how the business actually works.</small></span></li>
 <li><span>Customer &amp; client records<small>Creating, updating and maintaining complete client profiles.</small></span></li>
