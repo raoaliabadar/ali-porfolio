@@ -32,7 +32,7 @@ export function initCV(lenis) {
     const h = [];
     h.push(`<header class="cvp-head">${on.has('photo') ? `<img src="${photoSrc}" alt="">` : ''}<div><h3>${CV.name}</h3><p>${esc(CV.role)}</p>${on.has('contact') ? `<p class="cvp-c">${CV.contact.map(esc).join(' &middot; ')}</p>` : ''}</div></header>`);
     if (on.has('summary')) h.push(`<section><h4>Summary</h4><p>${esc(CV.summary)}</p></section>`);
-    if (on.has('experience')) h.push(`<section><h4>Experience</h4>${CV.experience.map((x) => `<div class="cvp-job"><div class="cvp-row"><b>${x.role}, ${esc(x.org)}</b><span>${x.dates}</span></div><ul>${x.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>`).join('')}</section>`);
+    if (on.has('experience')) h.push(`<section><h4>Experience</h4>${CV.experience.map((x) => `<div class="cvp-job"><div class="cvp-row"><b>${x.role}</b><span>${x.dates}</span></div><ul>${x.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>`).join('')}</section>`);
     if (on.has('skills')) h.push(`<section><h4>Accounting skills</h4><p>${CV.skills.map(esc).join(' &middot; ')}</p></section>`);
     if (on.has('software')) h.push(`<section><h4>Software</h4>${CV.software.map(([k, v]) => `<p><b>${esc(k)}:</b> ${esc(v)}</p>`).join('')}</section>`);
     if (on.has('education')) h.push(`<section><h4>Education</h4>${CV.education.map(([d, s, y]) => `<div class="cvp-row"><span><b>${esc(d)}</b>, ${esc(s)}</span><span>${y}</span></div>`).join('')}</section>`);
@@ -96,7 +96,7 @@ export function initCV(lenis) {
     if (on.has('experience')) {
       heading('Experience');
       CV.experience.forEach((x) => {
-        room(12); doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); color(INK); doc.text(`${x.role}, ${x.org}`, M, y); rowRight(x.dates); y += 5.5;
+        room(12); doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); color(INK); doc.text(x.role, M, y); rowRight(x.dates); y += 5.5;
         x.points.forEach((p) => { room(6); doc.setFillColor(INK[0], INK[1], INK[2]); doc.circle(M + 1.6, y - 1.2, 0.6, 'F'); para(p, M + 5, R - M - 5); y += 0.8; });
         y += 3;
       });

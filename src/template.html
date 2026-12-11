@@ -8,6 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230F2A44'/%3E%3Ctext x='12' y='47' font-family='Georgia,serif' font-size='42' fill='%23F7F3EA'%3ER%3C/text%3E%3Ccircle cx='48' cy='43' r='5' fill='%23B8912F'/%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Allura&text=Rao%20Ali%20Badar&display=swap" rel="stylesheet" />
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
 <style>
 :root{
@@ -68,7 +69,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.01em;font-weight:400}
 
 /* ---------- hero ---------- */
 .hero{height:100vh;min-height:640px;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:calc(7vh + 34px)}
-.hero .badges{position:absolute;top:110px;left:5vw;display:flex;flex-wrap:wrap;gap:8px}
+.hero .badges{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 .hero .badge{display:inline-flex;gap:10px;align-items:center;font:600 13px var(--body);color:var(--ink2);padding:9px 14px 9px 10px;border-radius:999px;background:rgba(255,255,255,.65);backdrop-filter:blur(10px)}
 .badge i{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px rgba(31,122,77,.18);animation:pulse 2s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 8px rgba(31,122,77,.05)}}
@@ -77,9 +78,9 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.01em;font-weight:400}
 /* the name spelled in 3D keys is fitted into this box, in the middle of the hero */
 .hero{position:relative}
 /* desktop: photo + intro column on the left, the keys (and the laptop they build) on the right */
-.kname{position:absolute;right:5vw;top:45%;transform:translateY(-50%);width:min(calc(90vw - 400px),900px);aspect-ratio:34/7;pointer-events:none}
+.kname{position:absolute;right:5vw;top:45%;transform:translateY(-50%);width:min(calc(90vw - 540px),900px);aspect-ratio:34/7;pointer-events:none}
 .hero-side{margin-right:auto}
-.hero-side{max-width:370px;padding-bottom:12px}
+.hero-side{max-width:490px;padding-bottom:12px;min-width:0}
 .hero-side .pos{font:400 clamp(22px,1.9vw,28px)/1.1 var(--serif);color:var(--ink);margin-bottom:10px}
 .hero-cta{display:flex;flex-wrap:wrap;gap:8px}
 .hero-cta .btn{padding:12px 18px;font-size:14px;gap:8px}
@@ -94,7 +95,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.01em;font-weight:400}
 .hero-side p{font:500 16px/1.5 var(--body);color:var(--ink2);margin-bottom:20px}
 .hero-side b{color:var(--ink)}
 /* hero photo: the whole portrait, uncropped (2:3), above the intro */
-.hero-photo{position:relative;margin:0 0 22px;height:clamp(180px,32vh,360px);aspect-ratio:4/5;border-radius:24px;overflow:hidden;background:#7c7d81;box-shadow:0 30px 60px -34px rgba(40,30,16,.55)}
+.hero-photo{position:relative;margin:0 0 22px;height:clamp(150px,calc(100vh - 520px),340px);aspect-ratio:4/5;border-radius:24px;overflow:hidden;background:#7c7d81;box-shadow:0 30px 60px -34px rgba(40,30,16,.55)}
 .hero-photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
 /* CV builder button in the nav */
 .cv-btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(29,26,22,.2);background:rgba(255,255,255,.75);color:var(--ink);font:600 14px var(--body);cursor:pointer;transition:background .25s,color .25s,border-color .25s}
@@ -151,7 +152,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.01em;font-weight:400}
 
 /* ---------- unify (pinned big statement + floating cards) ---------- */
 .unify{height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,3vh,34px);overflow:hidden}
-.balance{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 22px 12px;border-radius:12px;background:rgba(255,255,255,.82);border:1px solid var(--line);box-shadow:0 18px 40px -28px rgba(15,42,68,.45)}
+.balance{margin:0;position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 22px 12px;border-radius:12px;background:rgba(255,255,255,.82);border:1px solid var(--line);box-shadow:0 18px 40px -28px rgba(15,42,68,.45)}
 .balance svg{display:block;width:210px;height:auto;overflow:visible}
 .balance .st{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round}
 .balance .pan{fill:var(--cream2);stroke:var(--ink);stroke-width:2}
@@ -173,7 +174,32 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.01em;font-weight:400}
 
 /* ---------- steps (pinned) ---------- */
 .steps{height:100vh;display:flex;align-items:center}
-.steps-list{width:48vw}
+.steps-list{width:48vw;position:relative;z-index:1}
+/* the ink mark (scripts/ink-svg.mjs, played by src/inkfx.js): beside the list, under it in the stacking order */
+.ink-stage{position:relative;z-index:0;flex:1;min-width:0;max-width:520px;margin-left:auto;pointer-events:none}
+.ink-fx{margin:0}.ink-fx[hidden]{display:none}
+.ink-fx svg{display:block;width:100%;height:auto;overflow:visible}
+.ink-fx .paper{fill:#fff;stroke:rgba(15,42,68,.1);filter:drop-shadow(0 18px 26px rgba(15,42,68,.12))}
+.ink-fx .t-h{font:700 12px var(--body);letter-spacing:.08em;fill:var(--mut)}
+.ink-fx .smp rect{fill:var(--cream)}.ink-fx .smp text{font:600 11px var(--body);fill:var(--accent);text-anchor:middle}
+.ink-fx .rule-h{stroke:rgba(15,42,68,.14);stroke-width:1.5}
+.ink-fx .rule{stroke:rgba(15,42,68,.14);stroke-width:1.2}
+.ink-fx .t-d{font:500 12.5px var(--mono);fill:var(--mut)}
+.ink-fx .t-col{font:600 12px var(--body);fill:var(--mut)}
+.ink-fx .t-r{font:500 14px var(--body);fill:var(--ink2)}
+.ink-fx .t-n{font:500 14px var(--mono);fill:var(--ink)}
+.ink-fx .t-ink{font:600 15px var(--mono);fill:var(--ink)}
+.ink-fx .b{font-weight:700;fill:var(--ink)}
+.ink-fx .t-stamp{font:700 21px var(--mono);letter-spacing:.06em;fill:var(--ok)}
+.ink-fx .dbl{stroke:var(--ink);stroke-width:1.6}
+.ink-fx .t-bal{font:700 13px var(--body);fill:var(--ok)}
+.ink-fx .bar{fill:var(--cream2);opacity:.75}
+.ink-fx .t-lab,.ink-fx .t-cap{font:500 12.5px var(--body);fill:var(--mut)}
+.ink-fx .sig{font:400 54px 'Allura',cursive;fill:var(--ink)}
+.ink-fx .sig-line{fill:none;stroke:var(--ink);stroke-width:1.4;opacity:.55}
+.ink-fx .ok-box{fill:#fff;stroke:var(--gold);stroke-width:2}.ink-fx .t-ok{font:700 14px var(--body);fill:var(--accent)}
+.ink-fx .t-blot{font:400 46px var(--serif);fill:var(--bg)}.ink-fx .t-blot-ok{font:600 15px var(--body);fill:#d9b65a}
+.ink-fx .area{fill:var(--gold);opacity:.16}.ink-fx .ink-line{fill:none;stroke:var(--ink);stroke-width:3.2;stroke-linecap:round}
 .steps-eyebrow{font:600 15px var(--body);letter-spacing:0;color:var(--mut);margin-bottom:26px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .step{display:flex;align-items:center;gap:22px;font:600 clamp(42px,5.4vw,88px)/1.04 var(--display);letter-spacing:-.01em;color:var(--ink);opacity:.12;transition:opacity .5s,transform .5s;transform-origin:left}
@@ -471,8 +497,10 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.01em;font-weight:400}
   .ticker{height:30px}.ticker-track i{font-size:11.5px;padding:0 18px}
   .scroll-cue{display:none}
   .hero-side .pos{font-size:22px;margin-bottom:6px}
-  .hero-cta .btn{padding:10px 14px;font-size:13.5px}.hero-row{flex-direction:column;align-items:flex-start;gap:22px}
-  .steps{align-items:flex-start;padding-top:16vh}.steps-list{width:100%}.step-desc{min-height:6.2em}
+  .hero-cta .btn{padding:10px 14px;font-size:13.5px}.hero-row{flex-direction:column;align-items:flex-start;gap:22px;flex:1;padding-top:70px}
+  .steps{flex-direction:column;align-items:stretch;justify-content:flex-start;padding-top:16vh;padding-bottom:3vh}.steps-list{width:100%}.step-desc{min-height:6.2em}
+  .ink-stage{flex:1 1 0;min-height:0;width:100%;max-width:none;margin:14px 0 0;display:flex;align-items:center;justify-content:center}
+  .ink-fx{width:100%;height:100%}.ink-fx svg{width:100%;height:100%}
   .sec-head{flex-direction:column;align-items:flex-start;gap:14px}
   .sk h3{font-size:15px;margin:10px 0 6px}.sk .tl{font-size:13.5px}
   .ops-card li{padding:10px 0;font-size:14px}
@@ -480,7 +508,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.01em;font-weight:400}
   .sk:nth-child(3),.sk.dark{grid-column:auto;grid-row:auto}
   .sk{padding:18px}.sk .num,.sk.dark .num{font-size:40px}
   .hero .badge{position:static;align-self:flex-start;margin-bottom:18px}
-  .kname{left:50%;right:auto;transform:translate(-50%,-50%);width:86vw;top:31%}.hero-side{margin-left:0;max-width:none;width:100%}
+  .kname{position:relative;left:auto;right:auto;top:auto;transform:none;width:86vw;align-self:center;margin:auto 0}.hero-side{margin-left:0;max-width:none;width:100%}
   /* phones: the photo becomes a short card (whole portrait left, status right) and takes over the badge's job */
   .hero .badges{display:none}
   .hero-photo{height:auto;width:136px;margin-bottom:18px;border-radius:20px}
@@ -611,11 +639,11 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.01em;font-weight:400}
 <main>
   <!-- HERO -->
   <section class="hero wrap" id="hero">
-    <!--@badges-->
     <div class="hero-row">
       <h1 class="sr-only">Rao Ali Badar</h1>
       <div class="kname" aria-hidden="true"></div>
       <div class="hero-side reveal">
+        <!--@badges-->
         <figure class="hero-photo">
           <img src="__ASSET:raoali-hero.webp__" width="640" height="800" alt="Rao Ali Badar in a black suit" />
         </figure>
@@ -629,7 +657,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.01em;font-weight:400}
   <!-- UNIFY: big statement with floating cards (daily tasks, no figures) -->
   <section class="unify" id="unify">
     <h2 id="unifyText">Accurate numbers.<br><em>Organised records.</em></h2>
-    <div class="balance" role="img" aria-label="Debit 48,250.00 and credit 48,250.00: books balanced">
+    <figure class="balance" role="img" aria-label="Debit 48,250.00 and credit 48,250.00: books balanced">
       <svg viewBox="0 0 220 118" aria-hidden="true">
         <path class="st" d="M110 20 V104 M76 108 H144"/>
         <g class="beam"><path class="st" d="M30 20 H190"/></g>
@@ -639,7 +667,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.01em;font-weight:400}
       </svg>
       <div class="bal-nums"><span>Debit<b class="dr">48,250.00</b></span><span>Credit<b class="cr">48,250.00</b></span></div>
       <p class="bal-ok">Books balanced ✓</p>
-    </div>
+    </figure>
     <div class="fcard" data-speed="1.2" style="left:7%;top:14%"><small>General ledger</small><b>Reconciled</b><span class="up">✓</span></div>
     <div class="fcard" data-speed="0.7" style="right:9%;top:10%"><div class="row"><span class="dot" style="background:var(--cream2)">✓</span>Invoice sent, tracked to paid</div></div>
     <div class="fcard" data-speed="1.5" style="left:12%;bottom:12%">
@@ -660,11 +688,12 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.01em;font-weight:400}
       <div class="step" data-mode="dash"><span class="sq" style="background:var(--cream2)" aria-hidden="true">%</span>Report</div>
       <div class="step" data-mode="crm"><span class="sq" style="background:var(--cream2)" aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>Automate</div>
       <div class="step-desc">
-        <span>I record bank statements in Excel and reconcile them to the general ledger, so every balance traces back to its source.</span>
-        <span>Budget preparation, variance analysis and cost tracking, put into summaries that project managers and the finance team can use.</span>
-        <span>CRM workflows in HubSpot, Zoho CRM and GoHighLevel that take routine steps off the team and keep client records in one place.</span>
+        <span>I match every bank statement line to its ledger entry in Excel, so each balance traces back to its source.</span>
+        <span>I prepare budgets, analyse variances and track costs, then put them into summaries project managers and the finance team can use.</span>
+        <span>I set up HubSpot, Zoho CRM and GoHighLevel for small teams: pipelines, fields and automatic follow-ups.</span>
       </div>
     </div>
+    <!--@ink-->
   </section>
 
   <!-- EXPERIENCE (content.js) -->

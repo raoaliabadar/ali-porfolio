@@ -33,10 +33,11 @@ export const TOOLS = [
   { group: 'Records & data', tools: ['Microsoft Excel (advanced)', 'Google Workspace', 'Baserow', 'Retool', 'Auth0'] },
 ];
 
-// Roles from the CV. Bullets with real numbers read best: replace a point with one that has a figure when you have it.
+// Roles from the CV. No employer names: the owner asked that the site and the CV never name them.
+// Bullets with real numbers read best: replace a point with one that has a figure when you have it.
 export const EXPERIENCE = [
   {
-    role: 'Assistant Accountant', org: 'Allied School Depalpur', dates: 'Nov 2024 – Mar 2025',
+    role: 'Assistant Accountant', dates: 'Nov 2024 – Mar 2025',
     points: [
       'Assisted with the preparation of year-end accounts, working closely with accountants to compile the financial statements.',
       'Gathered all banking transactions from statements, recorded them in Excel and reconciled the balances.',
@@ -44,7 +45,7 @@ export const EXPERIENCE = [
     ],
   },
   {
-    role: 'Financial Analyst', org: 'Euro Cons', dates: 'Feb 2020 – Jun 2021',
+    role: 'Financial Analyst', dates: 'Feb 2020 – Jun 2021',
     points: [
       'Assisted in budget preparation, variance analysis and cost tracking for project managers and the finance department.',
       'Coordinated with external auditors during annual audits, providing documentation and following internal control procedures.',
@@ -52,6 +53,10 @@ export const EXPERIENCE = [
     ],
   },
 ];
+
+// The ink mark beside the "What I do" list (scripts/ink-svg.mjs):
+// 'stamp' | 'ledger' | 'signature' | 'chart' | 'original'. Preview another without editing: add ?ink=ledger to the URL.
+export const INK_VARIANT = 'stamp';
 
 export const EDUCATION = [
   { degree: 'Associate Degree in Accounting & Finance', school: 'Government College University Faisalabad', years: '2022 – 2024', year: '2024' },
@@ -82,7 +87,7 @@ export const SERVICES = [
 export const OPS = [
   {
     title: 'Financial operations, <em>done</em> carefully.',
-    text: 'The day-to-day work that keeps money moving correctly: preparing invoices, following up on payments and supporting reconciliation.',
+    text: 'The day-to-day work I do to keep money moving correctly: invoices out on time, payments followed up and records ready to reconcile.',
     items: [
       ['Invoice preparation & management', 'Invoices issued on time and tracked through to payment.'],
       ['Billing & payment tracking', 'Monitoring what’s billed, paid and outstanding.'],
@@ -97,7 +102,7 @@ export const OPS = [
   },
   {
     title: 'CRM systems that <em>stay</em> clean.',
-    text: 'Hands-on experience on client CRM projects: setting up workflows, automating business processes, managing client information and helping businesses run their day-to-day operations more smoothly.',
+    text: 'I look after the CRM behind a small business: how it is set up, what goes into it and what comes out of it as reports.',
     items: [
       ['CRM administration & configuration', 'Setting up fields, stages, users and views so the system matches how the business actually works.'],
       ['Customer & client records', 'Creating, updating and maintaining complete client profiles.'],
@@ -106,9 +111,9 @@ export const OPS = [
       ['Leads & activity tracking', 'Tracking leads, clients and business activities through each stage.'],
       ['Business process automation', 'Automated workflows for the steps that repeat every week.'],
       ['Reporting & data checks', 'Producing reports and keeping the data underneath them trustworthy.'],
-      ['Better support & operations', 'Using well-kept CRM data to make customer support faster and business operations smoother.'],
+      ['Better support & operations', 'Clean CRM data, so support can answer a client without asking twice.'],
     ],
-    note: '<b>HubSpot and Zoho CRM:</b> set up automated workflows on client projects, streamlined business processes through automation, and kept client information in one place.',
+    note: '<b>HubSpot and Zoho CRM:</b> on client projects I built the workflows, automated the steps that repeat and brought each client’s details into a single record.',
   },
 ];
 

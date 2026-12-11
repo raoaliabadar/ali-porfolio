@@ -2,6 +2,7 @@
 // so every text, number and link is in the page without JS (and visible to search engines).
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
+import { inkStage } from './ink-svg.mjs';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 // content strings may carry <em>/<b>; everything else is escaped
@@ -60,7 +61,7 @@ export async function renderTemplate(html) {
   // a fresh import each build, so the dev server picks up edits to content.js
   const url = pathToFileURL(path.resolve('src/content.js')).href + '?t=' + Date.now();
   const C = await import(url);
-  const { SITE, SKILLS, TOOLS, EXPERIENCE, EDUCATION, CERTIFICATIONS, TESTIMONIALS, SERVICES, OPS, CASES, COUNTS } = C;
+  const { SITE, SKILLS, TOOLS, EXPERIENCE, EDUCATION, CERTIFICATIONS, TESTIMONIALS, SERVICES, OPS, CASES, COUNTS, INK_VARIANT } = C;
   const wa = SITE.whatsapp ? `https://wa.me/${SITE.whatsapp}` : '';
   const ext = 'target="_blank" rel="noopener"';
 
@@ -92,7 +93,9 @@ export async function renderTemplate(html) {
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <script type="application/ld+json">${JSON.stringify(person).replace(/</g, '\\u003c')}</script>`,
 
-    badges: `<div class="badges reveal">${SITE.badges.map((b, i) => `<div class="badge">${i ? '' : '<i></i>'}${esc(b)}</div>`).join('')}</div>`,
+    ink: inkStage(INK_VARIANT),
+
+    badges: `<div class="badges">${SITE.badges.map((b, i) => `<div class="badge">${i ? '' : '<i></i>'}${esc(b)}</div>`).join('')}</div>`,
 
     'hero-text': `<p class="pos">${esc(SITE.positioning)}</p>
         <p>${esc(SITE.intro)}</p>
@@ -109,7 +112,7 @@ export async function renderTemplate(html) {
     <div class="sec-head"><h2>Experience.</h2><p>Accounting roles so far, newest first, and the degree behind them.</p></div>
     <div class="exp-grid">
       <ol class="timeline">
-${EXPERIENCE.map((x) => `        <li class="job"><span class="dates">${esc(x.dates)}</span><h3>${esc(x.role)}</h3><p class="org">${esc(x.org)}</p><ul>${x.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></li>`).join('\n')}
+${EXPERIENCE.map((x) => `        <li class="job"><span class="dates">${esc(x.dates)}</span><h3>${esc(x.role)}</h3><ul>${x.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></li>`).join('\n')}
         <li class="job edu"><span class="dates">${esc(EDUCATION[0].year)}</span><h3>Education</h3><p class="org">${esc(EDUCATION[0].degree)}, ${esc(EDUCATION[0].school)}</p></li>
       </ol>
       <aside class="exp-desk" aria-label="Sample entries">

@@ -1,18 +1,12 @@
-// "What I do" pin timeline (fractions of the #steps pin), shared by ui.js, main.js, inkpot.js, ink.js and folder.js.
-// The pot tips over at the start and pours a little with each step; once the list is done the ink fills the page,
-// the red gathers into a manila client folder, it opens, its pages fan out, then its two halves part onto the Toolkit cream.
+// "What I do" pin timeline (fractions of the #steps pin), shared by ui.js, main.js and folder.js.
+// The list walks its three steps (with the ink mark beside it, src/inkfx.js), fades, and the section turns the
+// Toolkit cream; then the manila client folder fades in, opens, its pages fan out, and its two halves part.
 export const PH = {
-  stepsEnd: 0.386,          // the list walks its three steps over [0, stepsEnd], then fades out
-  tip: [0.03, 0.064],       // the pot falls onto its side
-  pulses: [0.077, 0.129, 0.257], // a heavier pour as each step comes in
-  rise: [0.043, 0.386],     // the ink level while the list shows (stays low, under the text)
-  flood: [0.403, 0.549],    // then it fills the page
-  sink: [0.497, 0.566],     // the pot goes under
-  shrink: [0.566, 0.643],   // the red gathers into the folder's shape, cream all round
-  folderIn: [0.639, 0.664], // the client folder fades in over the red block
-  open: [0.67, 0.74],       // the cover swings open on its left edge
-  fan: [0.75, 0.88],        // the pages fan out (phones: dealt one at a time)
-  apart: [0.92, 0.99],      // the two halves move to the left and right edges and fade
+  stepsEnd: 0.5,            // the list walks its three steps over [0, stepsEnd], then fades out
+  folderIn: [0.53, 0.58],   // the client folder fades in
+  open: [0.6, 0.68],        // the cover swings open on its left edge
+  fan: [0.7, 0.86],         // the pages fan out (phones: dealt one at a time)
+  apart: [0.9, 0.985],      // the two halves move to the left and right edges and fade
 };
 
 export const clamp01 = (v) => Math.min(1, Math.max(0, v));

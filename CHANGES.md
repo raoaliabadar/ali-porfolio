@@ -1,5 +1,12 @@
 # Changes
 
+## 2026-12-11 (2): overlaps, wording, SVG ink mark
+- Overlaps: hero badges were `position:absolute` at a fixed 110px while the column under them is bottom-aligned, so on short screens (1280×720) the photo slid up over them; they are now in the column's flow, the photo height follows the window (`clamp(150px, 100vh - 520px, 340px)`) and the column is 490px so the three buttons share a row. Phones: the "Rao Ali" key name was absolutely placed at 31% and the photo rose into it on short phones (375×667); it is now in the column's flow, centred in the space above the photo. Unify: the new balance card was a `div`, which shifted every `.fcard:nth-of-type()` phone position by one and put the "Budget vs actual" card on the balance card; it is a `figure` now.
+- Wording: the three "What I do" lines are first person and no longer repeat the hero's sentence; the CRM operations card, its last item and its note were rewritten (the note said "automated … through automation" and repeated "in one place").
+- Experience and the PDF CV no longer name employers (owner's rule from 2026-11-28).
+- Ink: the WebGL ink pot, its pour and the red flood (`src/ink.js`, `src/inkpot.js`) are gone. Beside the list there is an SVG ink mark that plays once on view: `INK_VARIANT` in content.js = `stamp` (default) | `ledger` | `signature` | `chart` | `original`; `?ink=<name>` previews any. The steps pin is 300% (was 400%); the folder now fades in on the cream.
+- WhatsApp number added (923180631366).
+
 ## 2026-12-11: owner's brief: case studies, experience, finance tools, new design system
 - Bugs: Toolkit marquee now shows all 11 CV skills (was 7), and every count ("In short", Toolkit cards) is computed from the lists in `src/content.js`. Counters show the real value in the HTML and only count up once on screen. One phone number in Contact (0318 0641366). Repeated "accurate / organised / less manual work" wording rewritten in Services, the operations lists and the work cards.
 - Hero: positioning line "Accounts & CRM Assistant for small businesses", new intro line, badges "Open to new opportunities" and "Available for remote work · PKT (UTC+5)", Download CV button (opens the CV builder), WhatsApp / Book a call buttons that appear once their links are in content.js, ticker strip along the bottom (pauses on hover).

@@ -7,10 +7,8 @@ import { buildLaptop } from './laptop.js';
 import { Calculator } from './calc.js';
 import { initUI } from './ui.js';
 import { LITE } from './lite.js';
-import { buildInk } from './ink.js';
-import { buildInkPot } from './inkpot.js';
 import { buildFolder } from './folder.js';
-import { CREAM } from './phases.js';
+import { PH, CREAM } from './phases.js';
 
 gsap.registerPlugin(ScrollTrigger);
 gsap.ticker.lagSmoothing(0);
@@ -48,13 +46,10 @@ laptop.group.position.set(0, -0.05, -0.2);
 lapPivot.add(laptop.group);
 scene.add(lapPivot);
 
-const ink = buildInk(renderer);
-scene.add(ink.layer);
-const inkPot = buildInkPot();
-scene.add(inkPot.group);
 const folder = buildFolder();
 scene.add(folder.group);
 const stepsEl = document.getElementById('steps');
+const creamCol = new THREE.Color(CREAM);
 let stepsDone = false;
 
 const calc3d = buildCalculator();
@@ -146,7 +141,6 @@ function layoutPoses() {
     fitLaptop(P.steps, { x0: list.right + 40, x1: vw - vw * 0.04, y0: nav + 20, y1: vh - 40 }, false, 1.3);
     fitKit({ x0: kn.left, x1: kn.right, y0: kn.top, y1: kn.bottom }, false, 9);
     P.up.x = P.steps.x; P.up.ds = P.hero.ds;
-    inkPot.setStand({ x0: list.right + 40, x1: vw - vw * 0.04, y0: nav + 20, y1: vh - 40 }, vw, vh, FOV, false);
     Object.assign(P.enter, P.up);
   } else {
     const badge = rel(hero.querySelector('.hero-photo'), hero); // the photo card is the first thing under the name on phones
@@ -157,7 +151,6 @@ function layoutPoses() {
     const knm = rel(hero.querySelector('.kname'), hero);
     fitKit({ x0: knm.left, x1: knm.right, y0: knm.top, y1: knm.bottom }, true, 9);
     P.up.ms = P.hero.ms;
-    inkPot.setStand({ x0: vw * 0.04, x1: vw * 0.96, y0: list.bottom + 28, y1: vh - 18 }, vw, vh, FOV, true);
     // phones: slide in from the left at the laptop's own height, never across text
     const wppS = (2 * Math.tan((FOV * Math.PI) / 360) * (10 - P.steps.z)) / vh;
     Object.assign(P.enter, { mx: -4.6, my: P.steps.my - vh * 0.14 * wppS, ms: P.steps.ms, z: P.steps.z, rx: P.steps.rx, ry: P.steps.ry + 0.5, rz: 0, lid: 1 });
@@ -308,9 +301,7 @@ window.addEventListener('resize', () => {
 
 // ---------------- loop ----------------
 // assembly progress follows the pins; smoothed here, and snapped on the first frame so a refresh mid-page is correct
-const asm = { v: -1 }, dive = { v: -1 }, potIn = { v: -1 };
-// the ink pot comes in beside the steps list (phones: once the text is nearly in place, so it never crosses it)
-const potTrigger = ScrollTrigger.create({ trigger: '#steps', start: () => (isMobile() ? 'top 14%' : 'top bottom'), end: 'top top', invalidateOnRefresh: true });
+const asm = { v: -1 }, dive = { v: -1 };
 const W = {};
 const V = {};
 const VK = ['x', 'y', 'z', 'rx', 'ry', 'rz', 'ds', 'mx', 'my', 'ms'];
@@ -339,7 +330,7 @@ function tick() {
   if (namePtrOn && asm.v < 0.3) { raycaster.setFromCamera(namePtr, camera); laptop.setPointer(raycaster.ray); } else laptop.setPointer(null);
   const open = laptop.assemble(asm.v, t, intro.v);
   const lp = heroOut.scrollTrigger.progress > 0 ? L : P.hero; // until the hero leaves, use the live fitted pose
-  // the steps pin, smoothed: drives the pot, the ink and the folder (timeline in phases.js)
+  // the steps pin, smoothed: drives the client folder (timeline in phases.js)
   // (driven from the pin's progress: start/end offsets inside a pinned trigger get shifted by the pin)
   follow(dive, stepsPin.progress, dt);
   const e = ease(Math.min(1, asm.v / 0.9));
@@ -353,17 +344,15 @@ function tick() {
   lapPivot.rotation.y += mouse.sx * 0.35 * (1 - e); lapPivot.rotation.x += mouse.sy * 0.3 * (1 - e);
   laptop.lidPivot.rotation.x = -lp.lid * 1.88 * open;
   lapPivot.updateMatrixWorld(true);
-  // the ink (src/ink.js) and the folder it turns into (src/folder.js); once the folder has parted and the pin
-  // is over, the section itself takes the Toolkit cream and runs on into it (keyed to the pin: the smoothed
-  // dive.v can stop just short of 1 on slow phones)
+  // the client folder (src/folder.js) after the list (keyed to the pin once it is over: the smoothed dive.v can
+  // stop just short of 1 on slow phones)
   const done = stepsPin.progress >= 1 && dive.v > 0.97;
-  follow(potIn, potTrigger.progress, dt);
-  Object.assign(ink.pour, inkPot.update(dive.v, done ? 0 : potIn.v, t, mob, camera, mouse.sx));
-  const potOn = inkPot.group.visible;
-  const rect = folder.update(done ? 1 : dive.v, t, mob, viewW, window.innerHeight);
-  const folderOn = folder.group.visible;
-  const wineOn = !done && ink.update(dt, t, stepsPin.progress, dive.v, rect);
-  if (done) ink.layer.visible = false;
+  folder.update(done ? 1 : dive.v, t, mob, viewW, window.innerHeight);
+  // once the list has faded the canvas clears to the Toolkit cream behind the folder; when the pin is over the
+  // section itself takes the cream and runs on into the Toolkit
+  const creamA = done ? 0 : seg(dive.v, PH.stepsEnd, PH.folderIn[0]);
+  renderer.setClearColor(creamA > 0 ? creamCol : 0x000000, creamA);
+  const folderOn = folder.group.visible || creamA > 0;
   if (done !== stepsDone) { stepsDone = done; stepsEl.style.backgroundColor = done ? CREAM : ''; }
   // the screen powers on (and boots) once the lid is mostly open; skip drawing while off screen
   const on = open > 0.97 && intro.v < 0.6;
@@ -405,7 +394,7 @@ function tick() {
   }
 
   // nothing 3D in view (Toolkit, work, numbers, contact): skip the GPU work, after one frame to clear the canvas
-  const show = lapOnScreen || wineOn || potOn || folderOn || Math.abs(mob ? C.my : C.y) < 6;
+  const show = lapOnScreen || folderOn || Math.abs(mob ? C.my : C.y) < 6;
   if (show || drawn) renderer.render(scene, camera);
   drawn = show;
   requestAnimationFrame(tick);

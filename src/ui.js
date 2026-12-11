@@ -4,6 +4,7 @@ import Lenis from 'lenis';
 import { initCV } from './cv.js';
 import { PH } from './phases.js';
 import { initFinance } from './finance.js';
+import { initInk } from './inkfx.js';
 
 export function initUI({ onReady, pressKey, setMode }) {
   // ---------- smooth scroll (Lenis) wired into ScrollTrigger ----------
@@ -91,17 +92,16 @@ export function initUI({ onReady, pressKey, setMode }) {
     if (fromScroll) setMode(steps[i].dataset.mode);
   };
   setStep(0, false);
-  // the first STEPS_END of the pin walks the three steps (while the ink pot pours); after that the list fades out,
-  // the ink fills the page and turns into the client folder (main.js, timeline in phases.js)
+  // the first STEPS_END of the pin walks the three steps (the ink mark plays beside them, inkfx.js); after that
+  // the list and the mark fade out, the section takes the Toolkit cream and the client folder comes in (main.js)
   const STEPS_END = PH.stepsEnd;
-  const list = document.querySelector('.steps-list');
+  const fadeEls = [...document.querySelectorAll('.steps-list, .ink-stage')];
   const stepsPin = ScrollTrigger.create({
-    trigger: '#steps', start: 'top top', end: '+=400%', pin: true,
+    trigger: '#steps', start: 'top top', end: '+=300%', pin: true,
     onUpdate: (s) => {
       setStep(Math.min(2, Math.floor((s.progress / STEPS_END) * 3)));
-      const f = Math.min(1, Math.max(0, (s.progress - STEPS_END) / 0.05));
-      list.style.opacity = 1 - f;
-      list.style.transform = f ? `translateY(${-24 * f}px)` : '';
+      const f = Math.min(1, Math.max(0, (s.progress - STEPS_END) / 0.03));
+      fadeEls.forEach((el) => { el.style.opacity = 1 - f; el.style.transform = f ? `translateY(${-24 * f}px)` : ''; });
     },
     onEnter: () => setMode(steps[Math.max(0, cur)].dataset.mode),
     onEnterBack: () => setMode(steps[Math.max(0, cur)].dataset.mode),
@@ -186,6 +186,7 @@ export function initUI({ onReady, pressKey, setMode }) {
   });
 
   initFinance({ horiz: htw });
+  initInk();
 
   // ---------- CALC: held in place while the calculator builds itself (main.js reads the progress) ----------
   const calcPin = ScrollTrigger.create({ trigger: '#calc', start: 'top top', end: '+=110%', pin: true });
