@@ -53,8 +53,8 @@ export function initUI({ onReady, pressKey, setMode }) {
     gsap.from(el, { y: 40, opacity: 0, duration: 1, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' } });
   });
 
-  // ---------- 0) HERO: held in place while the laptop assembles from its keys (main.js reads the progress) ----------
-  const heroPin = ScrollTrigger.create({ trigger: '#hero', start: 'top top', end: '+=120%', pin: true });
+  // ---------- 0) HERO: held briefly while the globe turns to face Pakistan and comes closer (main.js reads the progress) ----------
+  const heroPin = ScrollTrigger.create({ trigger: '#hero', start: 'top top', end: '+=60%', pin: true });
 
   // ---------- 1) UNIFY: pinned statement, letters light up, cards float past ----------
   const h = document.getElementById('unifyText');

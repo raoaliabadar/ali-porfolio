@@ -1,5 +1,10 @@
 # Changes
 
+## 2026-12-12: 3D globe in the hero
+- The owner found the first screen flat and picked "Globe + payments" (like Stripe). The laptop and the name spelled in keys are gone from the hero (files kept, unused); in their place a 3D globe (`src/globe.js`): land in navy dots baked from Natural Earth (`scripts/globe.mjs` → `src/globe-data.js`), a green marker on Pakistan with a "Pakistan · UTC+5" chip, gold payment arcs to eight cities landing with a green ping and a short note. Mouse tilt and drag; the hero pin is 60% (was 120%) and the page no longer waits for the laptop's boot screen.
+- The name is now a visible heading beside the photo.
+- Phones, "Accurate numbers": the second floating card is hidden and the fourth moved to the top right, so neither sits on the heading or the balance card.
+
 ## 2026-12-11 (2): overlaps, wording, SVG ink mark
 - Overlaps: hero badges were `position:absolute` at a fixed 110px while the column under them is bottom-aligned, so on short screens (1280×720) the photo slid up over them; they are now in the column's flow, the photo height follows the window (`clamp(150px, 100vh - 520px, 340px)`) and the column is 490px so the three buttons share a row. Phones: the "Rao Ali" key name was absolutely placed at 31% and the photo rose into it on short phones (375×667); it is now in the column's flow, centred in the space above the photo. Unify: the new balance card was a `div`, which shifted every `.fcard:nth-of-type()` phone position by one and put the "Budget vs actual" card on the balance card; it is a `figure` now.
 - Wording: the three "What I do" lines are first person and no longer repeat the hero's sentence; the CRM operations card, its last item and its note were rewritten (the note said "automated … through automation" and repeated "in one place").

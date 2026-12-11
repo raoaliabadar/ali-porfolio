@@ -3,7 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { buildCalculator, CASM } from './objects.js';
-import { buildLaptop } from './laptop.js';
+import { buildGlobe, HOME } from './globe.js';
 import { Calculator } from './calc.js';
 import { initUI } from './ui.js';
 import { LITE } from './lite.js';
@@ -40,11 +40,11 @@ const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.inner
 camera.position.set(0, 0, 10);
 
 // ---------------- objects ----------------
-const laptop = buildLaptop();
-const lapPivot = new THREE.Group(); // pivot at visual centre of the laptop
-laptop.group.position.set(0, -0.05, -0.2);
-lapPivot.add(laptop.group);
-scene.add(lapPivot);
+// the hero globe (src/globe.js): placed over the .globe-box element by layoutPoses()
+const globe = buildGlobe();
+scene.add(globe.group);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+globe.setStill(reduced);
 
 const folder = buildFolder();
 scene.add(folder.group);
@@ -60,12 +60,9 @@ scene.add(calcPivot);
 // ---------------- poses (desktop: x, y, ds · mobile: mx, my, ms) ----------------
 // hero / steps / kit positions and scales are fitted to the layout in layoutPoses()
 const P = {
-  kit: { x: 0, y: 0, z: 0.4, rx: 0.1, ry: 0, rz: 0, ds: 1, mx: 0, my: 0.95, ms: 0.62 },
-  hero: { x: 0, y: 0, z: 0, rx: 0.36, ry: -0.5, rz: 0, lid: 0.92, ds: 1, mx: 0, my: 0.75, ms: 0.6 },
-  up: { x: 2.2, y: 6.5, z: -1, rx: 0.22, ry: -0.85, rz: 0.08, lid: 0.9, ds: 1, mx: 0, my: 7, ms: 0.62 },
-  // where the laptop comes in from for the steps section (set in layoutPoses: from above on desktop, from the side on phones)
-  enter: { x: 2.2, y: 6.5, z: -2, rx: -0.3, ry: -1.2, rz: 0.2, lid: 0.9, ds: 1, mx: -4.6, my: -2.2, ms: 0.55 },
-  steps: { x: 1.95, y: -0.7, z: 0.9, rx: 0.3, ry: -0.42, rz: 0, lid: 1, ds: 1, mx: 0, my: -2.2, ms: 0.55 },
+  // the globe: fitted over .globe-box (layoutPoses); it rises away as the next section comes up
+  globe: { x: 2, y: 0, z: 0, rx: 0, ry: 0, rz: 0, ds: 1, mx: 0, my: 1, ms: 1 },
+  gUp: { x: 2, y: 7, z: -1, rx: 0, ry: 0, rz: 0, ds: 1, mx: 0, my: 7, ms: 1 },
   cBelow: { x: 2.4, y: -6.5, z: 1, rx: 1.6, ry: -0.8, rz: 0.3, ds: 1, mx: 0, my: -6.5, ms: 0.7 },
   cOn: { x: 2.2, y: -0.15, z: 1.2, rx: 1.15, ry: -0.28, rz: 0.08, ds: 1, mx: 0, my: -1.25, ms: 0.66 },
   cAbove: { x: 2.4, y: 6.5, z: 0, rx: 0.4, ry: 0.6, rz: -0.2, ds: 1, mx: 0, my: 6.5, ms: 0.7 },
@@ -77,7 +74,7 @@ function apply(obj, s, mob, extraY = 0) {
   obj.scale.setScalar(mob ? s.ms : s.ds);
 }
 
-// ---------------- fitting the laptop into a free area of the layout ----------------
+// ---------------- fitting 3D objects into a free area of the layout ----------------
 const box = new THREE.Box3(), v3 = new THREE.Vector3();
 // on-screen rectangle (px) of the meshes: each mesh's own box corners, projected
 function screenRect(objects) {
@@ -112,48 +109,21 @@ function fitPose(pivot, meshes, s, band, mob, maxScale, cover = false) {
     s[ky] -= (by - (r.y0 + r.y1) / 2) * wpp;
   }
 }
-// the finished laptop, lid open at s.lid
-function fitLaptop(s, band, mob, maxScale) {
-  laptop.assemble(1);
-  laptop.lidPivot.rotation.x = -s.lid * 1.88;
-  fitPose(lapPivot, laptop.fitMeshes, s, band, mob, maxScale);
-}
-// the name spelled in keys (assembly at 0) fills the band
-function fitKit(band, mob, maxScale) {
-  laptop.assemble(0, 0, 0);
-  laptop.lidPivot.rotation.x = 0;
-  fitPose(lapPivot, laptop.kitMeshes, P.kit, band, mob, maxScale);
-}
 const rel = (el, sec) => { const a = el.getBoundingClientRect(), b = sec.getBoundingClientRect(); return { top: a.top - b.top, bottom: a.bottom - b.top, left: a.left, right: a.right }; };
 function layoutPoses() {
   const vw = innerWidth, vh = innerHeight, mob = vw < 860;
   camera.aspect = vw / vh; camera.updateProjectionMatrix();
   camera.position.set(0, 0, 10); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
-  const hero = document.getElementById('hero'), steps = document.getElementById('steps');
-  const nav = 74;
-  if (!mob) {
-    // hero: right of the photo + intro column, where the keys spell the name
-    const kn = rel(hero.querySelector('.kname'), hero), side = rel(hero.querySelector('.hero-side'), hero);
-    const heroBand = { x0: side.right + 40, x1: kn.right, y0: nav + 16, y1: vh * 0.86 };
-    fitLaptop(P.hero, heroBand, false, 1.35);
-    // steps: right of the list, fully on screen
-    const list = rel(steps.querySelector('.steps-list'), steps);
-    fitLaptop(P.steps, { x0: list.right + 40, x1: vw - vw * 0.04, y0: nav + 20, y1: vh - 40 }, false, 1.3);
-    fitKit({ x0: kn.left, x1: kn.right, y0: kn.top, y1: kn.bottom }, false, 9);
-    P.up.x = P.steps.x; P.up.ds = P.hero.ds;
-    Object.assign(P.enter, P.up);
-  } else {
-    const badge = rel(hero.querySelector('.hero-photo'), hero); // the photo card is the first thing under the name on phones
-    const heroBand = { x0: vw * 0.05, x1: vw * 0.95, y0: 66, y1: badge.top - 18 };
-    fitLaptop(P.hero, heroBand, true, 0.75);
-    const list = rel(steps.querySelector('.steps-list'), steps);
-    fitLaptop(P.steps, { x0: vw * 0.04, x1: vw * 0.96, y0: list.bottom + 28, y1: vh - 18 }, true, 0.7);
-    const knm = rel(hero.querySelector('.kname'), hero);
-    fitKit({ x0: knm.left, x1: knm.right, y0: knm.top, y1: knm.bottom }, true, 9);
-    P.up.ms = P.hero.ms;
-    // phones: slide in from the left at the laptop's own height, never across text
-    const wppS = (2 * Math.tan((FOV * Math.PI) / 360) * (10 - P.steps.z)) / vh;
-    Object.assign(P.enter, { mx: -4.6, my: P.steps.my - vh * 0.14 * wppS, ms: P.steps.ms, z: P.steps.z, rx: P.steps.rx, ry: P.steps.ry + 0.5, rz: 0, lid: 1 });
+  // the globe: centred on .globe-box, its radius a little inside the box (z = 0, so px -> world is linear)
+  const gb = document.querySelector('.globe-box').getBoundingClientRect();
+  const hero = document.getElementById('hero').getBoundingClientRect();
+  const wpp = (2 * Math.tan((FOV * Math.PI) / 360) * 10) / vh;
+  const cx = gb.left + gb.width / 2, cy = gb.top - hero.top + gb.height / 2, rpx = (Math.min(gb.width, gb.height) / 2) * 0.86;
+  const gx = (cx - vw / 2) * wpp, gy = -(cy - vh / 2) * wpp, gs = rpx * wpp;
+  Object.assign(P.globe, mob ? { mx: gx, my: gy, ms: gs } : { x: gx, y: gy, ds: gs });
+  Object.assign(P.gUp, mob ? { mx: gx, my: gy + vh * wpp, ms: gs } : { x: gx, y: gy + vh * wpp * 0.9, ds: gs * 0.9 });
+  globeRpx = rpx;
+  if (mob) {
     // calculator: below the text, fully on screen; leaves to the right
     const calcSec = document.getElementById('calc');
     const ctext = rel(calcSec.querySelector('.calc-text'), calcSec);
@@ -162,10 +132,8 @@ function layoutPoses() {
   }
 }
 
-// ---------------- screen modes ----------------
-let screenMode = 'dash', modeStart = 0;
 const clock = new THREE.Clock();
-const setMode = (m) => { if (m !== screenMode) { screenMode = m; modeStart = clock.getElapsedTime(); } };
+let globeRpx = 200;
 
 // ---------------- calculator ----------------
 let lcdState = 'off', lastLCD = ['', '0.'];
@@ -232,22 +200,24 @@ function setHover(e) {
   document.body.classList.toggle('hover-key', !!e);
   if (e) gsap.to(e.mat, { emissiveIntensity: 0.25, duration: 0.2 });
 }
-// pointer over the page (NDC), for the name spelled in keys; off when it leaves the window
-const namePtr = new THREE.Vector2();
-let namePtrOn = false;
-document.addEventListener('pointerleave', () => { namePtrOn = false; });
+// the globe can be spun by dragging it with a mouse (not on touch: there a drag is the page scroll)
+const drag = { on: false, x: 0, off: 0, vel: 0 };
+window.addEventListener('pointerup', () => { drag.on = false; document.body.classList.remove('grabbing'); });
 window.addEventListener('pointermove', (e) => {
-  namePtr.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1); namePtrOn = true;
+  if (drag.on) { const dx = e.clientX - drag.x; drag.x = e.clientX; drag.vel = dx * 0.006; drag.off += drag.vel; }
   mouse.x = e.clientX / window.innerWidth - 0.5; mouse.y = e.clientY / window.innerHeight - 0.5;
   setHover(isUI(e.target) ? null : pick(e));
 });
-window.addEventListener('pointerdown', (e) => { if (!isUI(e.target)) { const en = pick(e); if (en) pressKey(en.key); } });
+window.addEventListener('pointerdown', (e) => {
+  if (isUI(e.target)) return;
+  const en = pick(e); if (en) { pressKey(en.key); return; }
+  if (e.pointerType === 'mouse' && globe.group.visible && e.target.closest && e.target.closest('#hero')) { drag.on = true; drag.x = e.clientX; drag.vel = 0; document.body.classList.add('grabbing'); }
+});
 const keyMap = { '/': '÷', '*': '×', x: '×', '-': '−', '+': '+', Enter: '=', '=': '=', Escape: 'C', c: 'C', '%': '%', '.': '.', Backspace: 'DEL' };
 const cvGen = document.getElementById('cvGen');
 window.addEventListener('keydown', (e) => {
   if (cvGen.open) return; // typing inside a dialog must not reach the name or the calculator
   if (e.target.closest && e.target.closest('input, textarea, select')) return; // nor typing in a form field
-  if (asm.v < 0.04 && e.key.length === 1) laptop.pokeKey(e.key.toUpperCase()); // the name: that letter's key pops out
   if (!calcVisible()) return;
   const k = /^[0-9]$/.test(e.key) ? e.key : keyMap[e.key];
   if (!k) return;
@@ -268,10 +238,10 @@ function demoTo(n) {
 const intro = { v: 1 };
 const { heroPin, stepsPin, calcPin } = initUI({
   onReady: () => gsap.to(intro, { v: 0, duration: 2.2, ease: 'power3.out' }),
-  pressKey, setMode,
+  pressKey, setMode: () => {},
 });
 layoutPoses();
-const L = { ...P.hero };
+const G = { ...P.globe };
 const C = { ...P.cBelow };
 
 // function-based values, so poses follow layoutPoses() after a resize
@@ -282,15 +252,14 @@ const pose = (from, to, trigger, start, end, target) => {
     scrollTrigger: { trigger, start, end, scrub: 1, invalidateOnRefresh: true },
   });
 };
-const heroOut = pose(P.hero, P.up, '#unify', 'top bottom', 'top top', L);
-// phones: start once the text is nearly in place, rising with it, so the laptop never crosses it
+const heroOut = pose(P.globe, P.gUp, '#unify', 'top bottom', 'top top', G);
 pose(P.cBelow, P.cOn, '#calc', 'top bottom', 'top top', C);
 pose(P.cOn, P.cAbove, '#numbers', 'top 90%', 'top 10%', C);
 ScrollTrigger.addEventListener('refreshInit', layoutPoses);
 ScrollTrigger.refresh();
 
 // compile every shader now, with every part shown, so none compiles mid-scroll (that was a visible stall on phones)
-laptop.assemble(1); calc3d.assemble(1, 0, 1);
+calc3d.assemble(1, 0, 1);
 renderer.compile(scene, camera);
 
 window.addEventListener('resize', () => {
@@ -300,22 +269,33 @@ window.addEventListener('resize', () => {
 });
 
 // ---------------- loop ----------------
-// assembly progress follows the pins; smoothed here, and snapped on the first frame so a refresh mid-page is correct
+// pin progress, smoothed here and snapped on the first frame so a refresh mid-page is correct
+// (asm: the hero pin, dive: the steps pin)
 const asm = { v: -1 }, dive = { v: -1 };
-const W = {};
-const V = {};
-const VK = ['x', 'y', 'z', 'rx', 'ry', 'rz', 'ds', 'mx', 'my', 'ms'];
-const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 const follow = (o, target, dt) => {
   o.v = o.v < 0 ? target : o.v + (target - o.v) * Math.min(1, dt * 5);
   if (Math.abs(target - o.v) < 1e-4) o.v = target;
 };
 const seg = (a, s, e) => Math.min(1, Math.max(0, (a - s) / (e - s)));
-let screenLit = false, lastScreen = 0, bootAt = 0, lastT = 0, powered = false, drawn = true, heroDone = false;
-const BOOT_DONE = 4;
-document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-goto]')) heroDone = true; }, true); // nav jumps are never held
-// each redraw re-uploads the 1280×832 screen texture; phones redraw it less often
-const SCREEN_FPS = LITE ? 20 : 30;
+let lastT = 0, drawn = true;
+// the HTML chips that ride on the globe: "Pakistan" on the home marker, and a short note where a payment lands
+const chipHome = document.querySelector('.gchip.home');
+const chipPool = [...document.querySelectorAll('.gchip.ev')];
+const NOTES = ['Invoice sent ✓', 'Payment received ✓', 'Bank rec matched ✓', 'Report delivered ✓', 'Books closed ✓'];
+const live = []; let noteN = 0;
+const wp = new THREE.Vector3(), cp = new THREE.Vector3(), nrm = new THREE.Vector3();
+// screen position of a point on the globe (local, radius 1), and whether it faces the viewer
+function onScreen(local, out) {
+  wp.copy(local).applyMatrix4(globe.spin.matrixWorld);
+  nrm.copy(wp).sub(globe.group.position).normalize();
+  cp.copy(camera.position).sub(wp).normalize();
+  out.face = nrm.dot(cp);
+  wp.project(camera);
+  out.x = (wp.x + 1) / 2 * innerWidth; out.y = (1 - wp.y) / 2 * innerHeight;
+  return out;
+}
+const sp = {};
+const place = (el, p, a) => { el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`; el.style.opacity = a.toFixed(2); };
 function tick() {
   const t = clock.getElapsedTime();
   const mob = isMobile();
@@ -325,25 +305,38 @@ function tick() {
   camera.position.set(mouse.sx * 0.5, -mouse.sy * 0.35, 10);
   camera.lookAt(0, 0, 0);
 
-  // laptop: keys spell the name, then build the laptop, then gentle float + mouse tilt + intro rise
+  // the globe: swings gently round Pakistan (or is dragged), tilts with the mouse, turns to face Pakistan and comes a
+  // little closer over the hero pin, then rises away as the next section comes up
   follow(asm, heroPin.progress, dt);
-  if (namePtrOn && asm.v < 0.3) { raycaster.setFromCamera(namePtr, camera); laptop.setPointer(raycaster.ray); } else laptop.setPointer(null);
-  const open = laptop.assemble(asm.v, t, intro.v);
-  const lp = heroOut.scrollTrigger.progress > 0 ? L : P.hero; // until the hero leaves, use the live fitted pose
-  // the steps pin, smoothed: drives the client folder (timeline in phases.js)
-  // (driven from the pin's progress: start/end offsets inside a pinned trigger get shifted by the pin)
   follow(dive, stepsPin.progress, dt);
-  const e = ease(Math.min(1, asm.v / 0.9));
-  VK.forEach((k) => { V[k] = P.kit[k] + (lp[k] - P.kit[k]) * e; });
-  // the laptop only lives in the hero: it rises away as the next section comes up
-  lapPivot.visible = heroOut.scrollTrigger.progress < 1;
-  apply(lapPivot, V, mob, Math.sin(t * 1.1) * 0.04 - intro.v * 0.8);
-  lapPivot.rotation.y += mouse.sx * 0.2 + intro.v * 0.3;
-  lapPivot.rotation.x += mouse.sy * 0.1;
-  // the name tilts further with the mouse, so the depth of the key blocks shows
-  lapPivot.rotation.y += mouse.sx * 0.35 * (1 - e); lapPivot.rotation.x += mouse.sy * 0.3 * (1 - e);
-  laptop.lidPivot.rotation.x = -lp.lid * 1.88 * open;
-  lapPivot.updateMatrixWorld(true);
+  const gOn = heroOut.scrollTrigger.progress < 1;
+  globe.group.visible = gOn;
+  const lp = heroOut.scrollTrigger.progress > 0 ? G : P.globe; // until the hero leaves, use the live fitted pose
+  if (gOn) {
+    if (!drag.on) { drag.vel *= 0.94; drag.off += drag.vel; }
+    const swing = reduced ? 0 : Math.sin(t * 0.13) * 0.45;
+    apply(globe.group, lp, mob, (reduced ? 0 : Math.sin(t * 0.9) * 0.03) - intro.v * 0.6);
+    globe.group.scale.multiplyScalar(1 + 0.12 * asm.v - intro.v * 0.15);
+    globe.spin.rotation.set(0.42 - 0.12 * asm.v + mouse.sy * 0.25, -THREE.MathUtils.degToRad(HOME.lon) + (0.3 + swing) * (1 - asm.v) + drag.off + mouse.sx * 0.4 + intro.v * 1.4, 0);
+    globe.group.updateMatrixWorld(true);
+    globe.setDotPx(globeRpx * (1 + 0.12 * asm.v), renderer.getPixelRatio());
+    const landed = globe.update(t);
+    // chips: the home label, and a note at each landing (two at most on screen)
+    const fadeOut = 1 - Math.min(1, heroOut.scrollTrigger.progress * 3);
+    const h = onScreen(globe.home, sp);
+    place(chipHome, h, Math.max(0, Math.min(1, (h.face - 0.15) * 4)) * fadeOut * (1 - intro.v));
+    landed.forEach((i) => { if (!reduced && globeRpx > 120) live.push({ i, born: t, el: chipPool[noteN % chipPool.length], text: NOTES[noteN++ % NOTES.length] }); });
+    while (live.length > chipPool.length) live.shift();
+    chipPool.forEach((el) => { if (!live.some((c) => c.el === el)) el.style.opacity = 0; });
+    live.forEach((c) => {
+      const age = t - c.born;
+      const b = c.el.firstElementChild; if (b.textContent !== c.text) b.textContent = c.text;
+      const q = onScreen(globe.ends[c.i], sp);
+      const a = Math.min(1, age * 4) * Math.max(0, 1 - Math.max(0, age - 1.6) * 2) * Math.max(0, Math.min(1, (q.face - 0.1) * 4)) * fadeOut;
+      place(c.el, q, a);
+    });
+    for (let k = live.length - 1; k >= 0; k--) if (t - live[k].born > 2.2) live.splice(k, 1);
+  } else { chipHome.style.opacity = 0; chipPool.forEach((el) => { el.style.opacity = 0; }); }
   // the client folder (src/folder.js) after the list (keyed to the pin once it is over: the smoothed dive.v can
   // stop just short of 1 on slow phones)
   const done = stepsPin.progress >= 1 && dive.v > 0.97;
@@ -354,27 +347,6 @@ function tick() {
   renderer.setClearColor(creamA > 0 ? creamCol : 0x000000, creamA);
   const folderOn = folder.group.visible || creamA > 0;
   if (done !== stepsDone) { stepsDone = done; stepsEl.style.backgroundColor = done ? CREAM : ''; }
-  // the screen powers on (and boots) once the lid is mostly open; skip drawing while off screen
-  const on = open > 0.97 && intro.v < 0.6;
-  if (on && !powered) bootAt = heroPin.progress < 1 ? t : t - 9; // the boot screen only plays in the hero
-  powered = on;
-  // the page waits at the end of the hero until the laptop is built and its boot screen has played out
-  // (boot = 3.3 s + 0.6 s slide away, see textures.js); after that, or after a nav link, scrolling is free for good
-  if (!heroDone) {
-    if (on && t - bootAt > BOOT_DONE) heroDone = true;
-    else {
-      const lim = heroPin.end - 2, ln = window.__lenis;
-      if (ln && ln.scroll > lim) ln.scrollTo(lim, { immediate: true, force: true });
-    }
-  }
-  laptop.setBacklight(on ? Math.min(1, Math.max(0, (t - bootAt - 0.4) / 1.2)) : 0);
-  const lapOnScreen = lapPivot.visible && Math.abs(mob ? V.my : V.y) < 9;
-  if ((open > 0.02 || on !== screenLit) && lapOnScreen && t - lastScreen > 1 / SCREEN_FPS) {
-    screenLit = on;
-    laptop.screen.draw(t, on, t - bootAt, screenMode, t - modeStart);
-    lastScreen = t;
-  }
-
   // calculator: floating numbers → built → powered → a sum typed, all on the #calc pin
   follow(cAsm, calcPin.progress, dt);
   apply(calcPivot, C, mob, Math.sin(t * 1.3) * 0.04);
@@ -394,10 +366,10 @@ function tick() {
   }
 
   // nothing 3D in view (Toolkit, work, numbers, contact): skip the GPU work, after one frame to clear the canvas
-  const show = lapOnScreen || folderOn || Math.abs(mob ? C.my : C.y) < 6;
+  const show = gOn || folderOn || Math.abs(mob ? C.my : C.y) < 6;
   if (show || drawn) renderer.render(scene, camera);
   drawn = show;
   requestAnimationFrame(tick);
 }
 tick();
-window.__portfolio = { L, C, P, asm, cAsm, dive, calc, pins: { hero: heroPin, steps: stepsPin, calc: calcPin } };
+window.__portfolio = { G, C, globe, P, asm, cAsm, dive, calc, pins: { hero: heroPin, steps: stepsPin, calc: calcPin } };
