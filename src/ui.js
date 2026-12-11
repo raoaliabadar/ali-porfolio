@@ -3,6 +3,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { initCV } from './cv.js';
 import { PH } from './phases.js';
+import { initFinance } from './finance.js';
 
 export function initUI({ onReady, pressKey, setMode }) {
   // ---------- smooth scroll (Lenis) wired into ScrollTrigger ----------
@@ -176,28 +177,29 @@ export function initUI({ onReady, pressKey, setMode }) {
     x: () => -dist(), ease: 'none',
     scrollTrigger: { trigger: '#work', start: 'top top', end: () => '+=' + dist(), pin: true, scrub: 0.8, invalidateOnRefresh: true },
   });
-  document.querySelectorAll('.pcard').forEach((c) => {
-    gsap.fromTo(c.querySelector('.viz'), { x: 60, rotate: 4 }, {
+  document.querySelectorAll('.pcard .viz').forEach((v) => {
+    const c = v.closest('.pcard');
+    gsap.fromTo(v, { x: 60, rotate: 4 }, {
       x: -60, rotate: -2, ease: 'none',
       scrollTrigger: { trigger: c, containerAnimation: htw, start: 'left right', end: 'right left', scrub: true },
     });
   });
 
+  initFinance({ horiz: htw });
+
   // ---------- CALC: held in place while the calculator builds itself (main.js reads the progress) ----------
   const calcPin = ScrollTrigger.create({ trigger: '#calc', start: 'top top', end: '+=110%', pin: true });
 
   // ---------- counters ----------
-  document.querySelectorAll('[data-count]').forEach((el) => {
+  // The HTML already shows the real value (so it is right without JS); the count-up from 0 only starts once
+  // the number is on screen, and is skipped with reduced motion.
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduced) document.querySelectorAll('[data-count]').forEach((el) => {
     const end = parseFloat(el.dataset.count), o2 = { v: 0 };
     const small = el.querySelector('small');
     const suf = small ? small.outerHTML : (el.dataset.suffix || '');
-    gsap.to(o2, {
-      v: end, duration: 2, ease: 'power2.out', scrollTrigger: { trigger: el, start: 'top 90%' },
-      onUpdate: () => {
-        const v = end % 1 ? o2.v.toFixed(1) : Math.round(o2.v).toLocaleString('en-US');
-        el.innerHTML = v + suf;
-      },
-    });
+    const show = () => { el.innerHTML = (end % 1 ? o2.v.toFixed(1) : Math.round(o2.v).toLocaleString('en-US')) + suf; };
+    ScrollTrigger.create({ trigger: el, start: 'top 90%', once: true, onEnter: () => { o2.v = 0; show(); gsap.to(o2, { v: end, duration: 1.2, ease: 'power2.out', onUpdate: show }); } });
   });
 
   // ---------- nav bar turns cream while the cream contact block is under it ----------

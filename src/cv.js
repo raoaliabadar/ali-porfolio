@@ -1,49 +1,23 @@
 // CV builder: the visitor picks the sections and a style, sees the page, and downloads it as a PDF.
 // Everything below comes from Ali's own CV (Downloads/cv.pdf) and the contact details already on the site.
 import { gsap } from 'gsap';
+import { SITE, EXPERIENCE, SKILLS, TOOLS, EDUCATION, CV_SUMMARY } from './content.js';
 
 const CV = {
-  name: 'Rao Ali Badar',
+  name: SITE.name,
   role: 'Accounting & Finance graduate, Pakistan',
-  contact: ['raoalibadar6@gmail.com', '+92 318 0641366', '+92 325 3839542', 'linkedin.com/in/rao-ali-badar-051594355'],
-  summary:
-    'Finance professional with experience in managing accounts payable and receivable, reconciling bank statements and preparing financial reports. Skilled in accounting software and in keeping accurate records, and in supporting the month-end close. Strong analytical skills, with care for financial regulations and company policies.',
-  experience: [
-    {
-      role: 'Assistant Accountant', org: 'Allied School Depalpur', dates: 'Nov 2024 - Mar 2025',
-      points: [
-        'Assisted with the preparation of year-end accounts, working closely with accountants to compile the financial statements.',
-        'Gathered all banking transactions from statements, recorded them in Excel and reconciled the balances.',
-        'Reviewed and reconciled the general ledger, posted financial data in Excel spreadsheets and managed inventory records.',
-      ],
-    },
-    {
-      role: 'Financial Analyst', org: 'Euro Cons', dates: 'Feb 2020 - Jun 2021',
-      points: [
-        'Assisted in budget preparation, variance analysis and cost tracking for project managers and the finance department.',
-        'Coordinated with external auditors during annual audits, providing documentation and following internal control procedures.',
-        'Monitored project expenditure and issued client invoices against project milestones and contracts, reducing payment delays.',
-      ],
-    },
-  ],
-  skills: ['Bank reconciliation', 'General ledger', 'Financial statement analysis', 'Cash flow management', 'Inventory accounting', 'Expense reports', 'Regulatory compliance', 'Data collection and sampling', 'Data entry', 'Professional judgement', 'Microsoft Excel (advanced)'],
-  software: [
-    ['CRM', 'HubSpot, Zoho CRM, GoHighLevel'],
-    ['Billing & payments', 'Stripe, HoneyBook, Dubsado'],
-    ['Projects & support', 'Jira, Confluence, Trello, Intercom, Slack'],
-    ['Records & data', 'Microsoft Excel, Google Workspace, Baserow, Retool, Auth0'],
-  ],
-  education: [
-    ['Associate Degree in Accounting & Finance', 'Government College University Faisalabad', '2022 - 2024'],
-    ['FSc', 'Superior College, Depalpur Campus', '2019 - 2021'],
-    ['Matriculation', 'Allied School, Depalpur Campus', '2019'],
-  ],
+  contact: [SITE.email, '+92 ' + SITE.phone.display.slice(1), SITE.linkedin.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')],
+  summary: CV_SUMMARY,
+  experience: EXPERIENCE.map((x) => ({ ...x, dates: x.dates.replace('–', '-') })),
+  skills: SKILLS,
+  software: TOOLS.map((g) => [g.group, g.tools.join(', ').replace(' (advanced)', '')]),
+  education: EDUCATION.map((e) => [e.degree, e.school, e.years.replace('–', '-')]),
 };
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 export function initCV(lenis) {
-  const btn = document.querySelector('.cv-btn'), dlg = document.getElementById('cvGen');
+  const btns = document.querySelectorAll('.cv-btn, .cv-open'), dlg = document.getElementById('cvGen');
   const form = dlg.querySelector('form'), paper = dlg.querySelector('.cv-paper'), status = dlg.querySelector('.cv-status');
   const photoSrc = document.querySelector('.hero-photo img').src;
 
@@ -166,7 +140,7 @@ export function initCV(lenis) {
     if (!dlg.open) return;
     gsap.to(box, { y: 20, opacity: 0, duration: 0.3, ease: 'power2.in', onComplete: () => { dlg.close(); gsap.set(box, { clearProps: 'transform,opacity' }); lenis.start(); } });
   };
-  btn.addEventListener('click', open);
+  btns.forEach((b) => b.addEventListener('click', open));
   dlg.querySelector('.cv-x').addEventListener('click', close);
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
   dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });

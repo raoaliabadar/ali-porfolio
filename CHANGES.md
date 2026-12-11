@@ -1,5 +1,18 @@
 # Changes
 
+## 2026-12-11: owner's brief: case studies, experience, finance tools, new design system
+- Bugs: Toolkit marquee now shows all 11 CV skills (was 7), and every count ("In short", Toolkit cards) is computed from the lists in `src/content.js`. Counters show the real value in the HTML and only count up once on screen. One phone number in Contact (0318 0641366). Repeated "accurate / organised / less manual work" wording rewritten in Services, the operations lists and the work cards.
+- Hero: positioning line "Accounts & CRM Assistant for small businesses", new intro line, badges "Open to new opportunities" and "Available for remote work · PKT (UTC+5)", Download CV button (opens the CV builder), WhatsApp / Book a call buttons that appear once their links are in content.js, ticker strip along the bottom (pauses on hover).
+- New Experience section after What I do (CV roles, education) with a sample general ledger that types in and gets a "Reconciled" stamp, and a 5-step month-end close bar.
+- Selected work: the nine cards became four case studies (CRM management, Bank reconciliation in Excel, Budget vs actual variance report, Billing & invoicing workflow) with Problem / What I did / Tools / Result, a live mock-up each (records merge, bank rec lines match with one duplicate flagged, bars + cash-flow line + variance count, invoice prints and gets PAID) and a sample CSV download. Client CRM result is left empty until a real figure is given.
+- Debit = Credit scale under "Accurate numbers. Organised records."
+- Calculator: tabs Basic, GST/VAT, Loan EMI, Variance %, with PKR/USD formatting.
+- Contact: form (name, email, message) that uses Formspree once an endpoint is set, otherwise opens the email app.
+- Certifications and Testimonials sections are built but stay hidden until real entries are added to content.js.
+- Design: cream #F7F3EA, navy #0F2A44, gold accent, DM Serif Display headings, JetBrains Mono numbers, 12px cards.
+- SEO: new title and description, Open Graph + Twitter image (og.png, 1200×630), apple-touch icon, robots.txt, sitemap.xml, JSON-LD Person.
+- Not done: a static image instead of the 3D on phones and lazy-loading the 3D (the 3D is the page's core; phones already use the lighter LITE mode). Lighthouse 90+ on mobile is not expected with ~1 MB of inlined JS.
+
 ## 2026-12-10: client folder instead of the binder, and the main portfolio's content
 - What I do: the leather binder (its pages were blank) is replaced by a manila client folder modelled in code. The red ink gathers into it, the cover opens on an index, and three typed pages fan out: Services, Accounting, CRM platforms. On phones the pages come up one at a time, large enough to read. Then the halves part onto the Toolkit cream. Pin is 560% so the pages can be read; the steps keep the same scroll length as before.
 - New Services section after Toolkit (also in the nav): the five services, the nine accounting areas and the eight CRM capabilities, plus what was done in HubSpot and Zoho CRM. All copy from the main portfolio (branch-1); no company names, no figures.

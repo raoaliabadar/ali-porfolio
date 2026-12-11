@@ -253,6 +253,7 @@ const keyMap = { '/': '÷', '*': '×', x: '×', '-': '−', '+': '+', Enter: '='
 const cvGen = document.getElementById('cvGen');
 window.addEventListener('keydown', (e) => {
   if (cvGen.open) return; // typing inside a dialog must not reach the name or the calculator
+  if (e.target.closest && e.target.closest('input, textarea, select')) return; // nor typing in a form field
   if (asm.v < 0.04 && e.key.length === 1) laptop.pokeKey(e.key.toUpperCase()); // the name: that letter's key pops out
   if (!calcVisible()) return;
   const k = /^[0-9]$/.test(e.key) ? e.key : keyMap[e.key];
