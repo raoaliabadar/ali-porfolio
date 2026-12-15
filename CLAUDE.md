@@ -7,6 +7,22 @@ A single-page, scroll-driven 3D portfolio for an **Accounting & Finance graduate
 
 Stack: **Three.js 0.187**, **GSAP 3 + ScrollTrigger**, **Lenis**, bundled with **esbuild**. No framework, no TypeScript.
 
+## 2026-12-15 redesign: annual-report layout (read this first)
+The owner found the site "AI-generated" (huge sections, pictures everywhere, a fake-looking globe). The page is now an
+annual-report layout: white page, navy text, thin rules, tables, 4px corners, numbered section heads (CSS counter on `.sec-head`).
+- Hero: his photo large on the left; name, intro, buttons and a **bank reconciliation table** (`<!--@recon-->`, rows from the
+  bank-rec case study sample) on the right. `playRecon()` in ui.js ticks the rows once on load, flags then removes the duplicate,
+  and runs the difference down to 0.00. The globe, the folder, the ink mark, the rolodex, the marquees, the ticker, the loader,
+  the cursor, magnetic buttons, card tilt and all mock-up cards are gone from the page (their files are no longer imported).
+- `#unify` is a slim Dr = Cr band (the scale in finance.js), not pinned.
+- `#steps` is pinned for 180%: the list (a)/(b)/(c) walks Reconcile / Report / Automate while a **journal entry** (JE-0412,
+  sample) is written line by line (`LINE_AT` in ui.js, cells clipped left to right) and stamped POSTED at 0.88.
+- `#services` is an **invoice**: `<!--@services-->` renders the five services as line items (Rate: "On request"); the ops cards below
+  still tick on with the scroll.
+- `#work` is a plain 2×2 grid of text case studies (no horizontal pin, no mock-ups). The 3D calculator (`#calc`, pinned 110%) stays.
+- Phones: the recon table keeps all five columns and shows only ✓ / ✕ in Status (`.stx` hidden).
+Much of the text below describes the earlier versions.
+
 ## Commands
 - `npm run dev`: dev server at http://localhost:3000 with auto-rebuild and live reload
 - `npm run build`: writes `dist/index.html`, one self-contained file with the JS inlined

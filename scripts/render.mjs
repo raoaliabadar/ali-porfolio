@@ -2,7 +2,6 @@
 // so every text, number and link is in the page without JS (and visible to search engines).
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
-import { inkStage } from './ink-svg.mjs';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 // content strings may carry <em>/<b>; everything else is escaped
@@ -16,52 +15,11 @@ const IC = {
   cal: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
 };
 
-// ---------- the small animated mock-ups (ui.js plays them once when they scroll into view) ----------
-const MOCK = {
-  crm: () => `<div class="mock m-crm" aria-hidden="true">
-<div class="mk-title">Client records <span>sample</span></div>
-<div class="crm-row"><i>Ayesha K.</i><span>Lead</span><b>Follow-up set</b></div>
-<div class="crm-row"><i>Bilal R.</i><span>Client</span><b>Invoice linked</b></div>
-<div class="crm-row dup"><i>Bilal R. (copy)</i><span>—</span><b>Merged</b></div>
-<div class="crm-row"><i>Sana M.</i><span>Client</span><b>Task created</b></div>
-</div>`,
-  bankrec: () => `<div class="mock m-rec" aria-hidden="true">
-<div class="mk-title">Bank rec <span>sample</span></div>
-<div class="rec-head"><span>Bank statement</span><span></span><span>Ledger</span></div>
-${[['45,000.00', '45,000.00'], ['-30,000.00', '-30,000.00'], ['-12,500.00', '-12,500.00'], ['', '-12,500.00'], ['28,000.00', '28,000.00']]
-    .map(([a, b]) => `<div class="rec-row${a ? '' : ' dup'}"><span>${a}</span><i></i><span>${b}${a ? '' : '<em>Duplicate removed</em>'}</span></div>`).join('')}
-<div class="rec-foot">Difference <b>0.00 ✓</b></div>
-</div>`,
-  variance: () => {
-    const B = [300, 60, 40, 25, 75], A = [300, 60, 49, 24.7, 78.3], k = 0.2;
-    const bars = B.map((b, i) => {
-      const x = 8 + i * 58;
-      return `<rect class="bud" x="${x}" y="${84 - b * k}" width="20" height="${b * k}" rx="2"/><rect class="act${A[i] / b > 1.05 ? ' over' : ''}" x="${x + 22}" y="${84 - A[i] * k}" width="20" height="${A[i] * k}" rx="2"/>`;
-    }).join('');
-    return `<div class="mock m-var" aria-hidden="true">
-<div class="mk-title">Budget vs actual <span>sample</span></div>
-<svg viewBox="0 0 300 150"><g class="bars">${bars}</g><line x1="0" y1="84.5" x2="300" y2="84.5" stroke="currentColor" stroke-opacity=".25"/>
-<text x="0" y="104" class="cap">Cash flow</text><path class="cash" d="M0 140 L40 132 L80 136 L120 122 L160 126 L200 114 L240 118 L300 106" pathLength="1"/></svg>
-<div class="var-foot"><span><i class="k bud"></i>Budget <i class="k act"></i>Actual</span><b>Variance <span class="var-n">2.4</span>%</b></div>
-</div>`;
-  },
-  invoice: () => `<div class="mock m-inv" aria-hidden="true">
-<div class="inv-slot"></div>
-<div class="inv-clip"><div class="inv-paper">
-<div class="inv-top"><b>INVOICE</b><span>INV-104 · sample</span></div>
-<div class="inv-line"><span>Bookkeeping, March</span><span>30,000.00</span></div>
-<div class="inv-line"><span>CRM support</span><span>15,000.00</span></div>
-<div class="inv-line tot"><span>Total</span><span>45,000.00</span></div>
-<div class="stamp">PAID</div>
-</div></div>
-</div>`,
-};
-
 export async function renderTemplate(html) {
   // a fresh import each build, so the dev server picks up edits to content.js
   const url = pathToFileURL(path.resolve('src/content.js')).href + '?t=' + Date.now();
   const C = await import(url);
-  const { SITE, SKILLS, TOOLS, EXPERIENCE, EDUCATION, CERTIFICATIONS, TESTIMONIALS, SERVICES, OPS, CASES, COUNTS, INK_VARIANT } = C;
+  const { SITE, SKILLS, TOOLS, EXPERIENCE, EDUCATION, CERTIFICATIONS, TESTIMONIALS, SERVICES, OPS, CASES, COUNTS } = C;
   const wa = SITE.whatsapp ? `https://wa.me/${SITE.whatsapp}` : '';
   const ext = 'target="_blank" rel="noopener"';
 
@@ -93,7 +51,16 @@ export async function renderTemplate(html) {
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <script type="application/ld+json">${JSON.stringify(person).replace(/</g, '\\u003c')}</script>`,
 
-    ink: inkStage(INK_VARIANT),
+    recon: (() => {
+      const rows = CASES.find((c) => c.mock === 'bankrec').sample.rows.slice(3, 9);
+      const n = (v) => (v === '' ? '' : Number(v).toLocaleString('en-US', { minimumFractionDigits: 2 }));
+      return `<figure class="recon" aria-label="Sample bank reconciliation: statement lines matched to the ledger, one duplicate removed, difference 0.00">
+          <figcaption><span>Bank reconciliation · March</span><em>Sample data</em></figcaption>
+          <table><thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col" class="r">Bank</th><th scope="col" class="r">Ledger</th><th scope="col">Status</th></tr></thead><tbody>
+${rows.map(([d, desc, b, l, st]) => { const dup = !b; return `<tr class="${dup ? 'dup' : 'ok'}"><td>${d}</td><td>${esc(desc.replace(' (posted twice)', ''))}</td><td class="r">${n(b)}</td><td class="r">${n(l)}</td><td class="st">${dup ? '✕<span class="stx"> Duplicate, removed</span>' : '✓<span class="stx"> Matched</span>'}</td></tr>`; }).join('\n')}
+          </tbody><tfoot><tr><td colspan="3">Difference, bank to ledger</td><td class="r"><b class="diff">0.00</b></td><td class="st">✓<span class="stx"> Reconciled</span></td></tr></tfoot></table>
+        </figure>`;
+    })(),
 
     badges: `<div class="badges">${SITE.badges.map((b, i) => `<div class="badge">${i ? '' : '<i></i>'}${esc(b)}</div>`).join('')}</div>`,
 
@@ -106,36 +73,22 @@ export async function renderTemplate(html) {
           <a class="btn ghost" href="#contact" data-goto="#contact">Contact details</a>
         </div>`,
 
-    ticker: `<div class="ticker" aria-label="${esc(SITE.ticker.join(', '))}"><div class="ticker-track" aria-hidden="true">${[0, 1].map(() => `<span>${SITE.ticker.map((t) => `<i>${esc(t).replace('✓', '<b>✓</b>')}</i>`).join('')}</span>`).join('')}</div></div>`,
-
-    experience: `<section class="exp wrap" id="experience">
+    experience: `<section class="exp wrap sec" id="experience">
     <div class="sec-head"><h2>Experience.</h2><p>Accounting roles so far, newest first, and the degree behind them.</p></div>
     <div class="exp-grid">
       <ol class="timeline">
 ${EXPERIENCE.map((x) => `        <li class="job"><span class="dates">${esc(x.dates)}</span><h3>${esc(x.role)}</h3><ul>${x.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></li>`).join('\n')}
         <li class="job edu"><span class="dates">${esc(EDUCATION[0].year)}</span><h3>Education</h3><p class="org">${esc(EDUCATION[0].degree)}, ${esc(EDUCATION[0].school)}</p></li>
       </ol>
-      <aside class="exp-desk" aria-label="Sample entries">
-        <div class="mock m-gl" aria-hidden="true">
-          <div class="mk-title">General ledger <span>sample</span></div>
-          <div class="gl-row gl-h"><span>Date</span><span>Account</span><span>Dr</span><span>Cr</span></div>
-${[['03-Mar', 'Bank', '45,000.00', ''], ['03-Mar', 'Sales', '', '45,000.00'], ['05-Mar', 'Rent', '30,000.00', ''], ['05-Mar', 'Bank', '', '30,000.00']].map((r) => `          <div class="gl-row">${r.map((c) => `<span>${c}</span>`).join('')}</div>`).join('\n')}
-          <div class="gl-row gl-t"><span></span><span>Total</span><span>75,000.00</span><span>75,000.00</span></div>
-          <div class="stamp ok">Reconciled ✓</div>
-        </div>
-        <div class="mock m-close" aria-hidden="true">
-          <div class="mk-title">Month-end close <span>sample</span></div>
-          <div class="close-bar"><i></i></div>
-          <ol>${['Bank rec', 'Accruals', 'Review', 'Reports', 'Closed'].map((s) => `<li>${s}</li>`).join('')}</ol>
-        </div>
-      </aside>
     </div>
   </section>`,
 
-    'skills-marquee': `<div class="marquee" data-dir="1" aria-hidden="true"><div class="track">${SKILLS.map((s) => `<span>${esc(s)}</span>`).join('')}</div></div>`,
-    'skill-grid': TOOLS.map((g, i) => `<div class="sk${i === TOOLS.length - 1 ? ' dark' : ''}"><div class="num" data-count="${g.tools.length}">${g.tools.length}<small> tools</small></div><h3>${esc(g.group)}</h3><p class="tl">${g.tools.map(esc).join(', ')}</p></div>`).join('\n      '),
+    'skill-table': `<div class="ktable"><h3>Accounting skills</h3><ul class="klist">${SKILLS.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>
+      <div class="ktable"><h3>Software, by use</h3><table class="tbl"><tbody>${TOOLS.map((g) => `<tr><th scope="row">${esc(g.group)}</th><td>${g.tools.map(esc).join(', ')}</td><td class="n">${g.tools.length}</td></tr>`).join('')}</tbody></table></div>`,
 
-    services: SERVICES.map((s, i) => `<div class="svc"><span class="no">${pad2(i + 1)}</span><h3>${esc(s.title)}</h3><div><p>${esc(s.text)}</p><div class="tags">${s.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</div></div></div>`).join('\n'),
+    services: `<table class="inv-tbl"><thead><tr><th scope="col">No.</th><th scope="col">Description</th><th scope="col">Includes</th><th scope="col" class="r">Rate</th></tr></thead><tbody>
+${SERVICES.map((s, i) => `<tr><td class="no">${pad2(i + 1)}</td><td><b>${esc(s.title)}</b><span>${esc(s.text)}</span></td><td class="inc">${s.tags.map(esc).join(' · ')}</td><td class="r">On request</td></tr>`).join('\n')}
+</tbody></table>`,
     ops: OPS.map((o) => `<div class="ops-card"><h3>${rich(o.title)}</h3><p>${esc(o.text)}</p>
 <ul>
 ${o.items.map(([t, d]) => `<li><span>${esc(t)}<small>${esc(d)}</small></span></li>`).join('\n')}
@@ -148,11 +101,10 @@ ${CERTIFICATIONS.map((c) => `      <a class="cert" href="${esc(c.url)}" ${ext}><
     </div>
   </section>` : '',
 
-    cases: CASES.map((c, i) => `<article class="pcard case c${i + 1}">
-        <div class="case-text"><span class="no">${pad2(i + 1)}</span><h3>${esc(c.title)}</h3>
+    cases: CASES.map((c, i) => `<article class="case">
+        <div class="case-text"><span class="no">${pad2(i + 1)} · ${esc(c.kind)}</span><h3>${esc(c.title)}</h3>
           <dl><dt>Problem</dt><dd>${esc(c.problem)}</dd><dt>What I did</dt><dd>${esc(c.did)}</dd>${c.result ? `<dt>Result</dt><dd class="res">${esc(c.result)}</dd>` : ''}</dl></div>
-        ${MOCK[c.mock] ? MOCK[c.mock]() : ''}
-        <div class="meta"><div class="tags">${c.tools.map((t) => `<span>${esc(t)}</span>`).join('')}</div><div class="meta-end">${c.sample ? `<a class="sample" href="${csvURI(c.sample.rows)}" download="${esc(c.sample.file)}">${IC.dl}Sample (Excel/CSV)</a>` : ''}<span class="kind">${esc(c.kind)}</span></div></div>
+        <div class="meta"><div class="tags">${c.tools.map((t) => `<span>${esc(t)}</span>`).join('')}</div><div class="meta-end">${c.sample ? `<a class="sample" href="${csvURI(c.sample.rows)}" download="${esc(c.sample.file)}">${IC.dl}Sample (Excel/CSV)</a>` : ''}</div></div>
       </article>`).join('\n      '),
 
     testimonials: TESTIMONIALS.length ? `<section class="quotes wrap" id="testimonials">
