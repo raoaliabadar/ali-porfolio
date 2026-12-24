@@ -25,7 +25,7 @@ const PAPER = "#f5f5f5";
 const LIGHT = "#f0eeea";
 const DARK = "#0a0a0a";
 /** Head-and-shoulders crop of the 640 x 800 hero photo (inlined into the page as data-portrait on #reel). */
-const CROP = { x: 22, y: 18, w: 596, h: 625 };
+const CROP = { x: 70, y: 28, w: 500, h: 540 };
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -146,6 +146,8 @@ export function startReel(root: HTMLElement): () => void {
   let loopTo = 0.5;
   let holds: { t: number; d: number }[] = [];
   let jumps: Record<string, number> = {};
+  /** Where each nav link's scene sits on the timeline, for the active highlight. */
+  let navRanges: { name: string; from: number; to: number }[] = [];
 
   /* ------------------------------------------------------------ measuring */
   const fontOf = (e: Element) => {
@@ -222,7 +224,7 @@ export function startReel(root: HTMLElement): () => void {
       // the studio backdrop is a flat mid grey: low saturation, mid brightness
       const backdrop = sat < 0.13 && lum > 78 && lum < 185;
       // dark hair and suit keep a small dot so the outline reads; skin gets the big ones
-      val[i] = backdrop ? 0 : 0.16 + 0.84 * Math.pow(clamp((lum - 30) / 180), 1.15);
+      val[i] = backdrop ? 0 : 0.14 + 0.86 * Math.pow(clamp((lum - 28) / 185), 1.3);
     }
   };
   portrait.onload = () => {
@@ -244,6 +246,8 @@ export function startReel(root: HTMLElement): () => void {
     const DS = phone ? 14 : 18;
 
     const T = gsap.timeline({ paused: true });
+    let skillHops: { tile: HTMLElement; name: HTMLElement; p: Pt }[] = [];
+    let skillStop: Anchor | null = null;
     tl = T;
     bursts = [];
     const cur: DotState = { x: C.x, y: C.y, size: 0 };
@@ -644,15 +648,37 @@ export function startReel(root: HTMLElement): () => void {
         diff.textContent = (start * (1 - e)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       });
       Object.assign(cur, { x: b.x, y: b.y, size: ks });
-      // the dot draws the progress line
+      // the dot builds a bar chart: grid, axis labels, one bar per statement line rising as it passes, a line over the tops
       const svg = q<SVGSVGElement>(".ui-chart svg");
       const line = q<SVGPolylineElement>(".ui-line");
-      const vals = [0.04, 0.16, 0.27, 0.33, 0.5, 0.63, 0.79, 0.97];
+      const vals = [0.12, 0.25, 0.37, 0.43, 0.6, 0.71, 0.86, 1];
+      const n = vals.length;
       // the svg is drawn in real pixels so the dash used to draw the line is not distorted
       const sr = svg.getBoundingClientRect();
       svg.setAttribute("viewBox", `0 0 ${sr.width} ${sr.height}`);
-      q(".ui-grid", svg).setAttribute("points", `0,${sr.height - 1} ${sr.width},${sr.height - 1}`);
-      const pts = vals.map((v, i) => ({ x: (i / (vals.length - 1)) * sr.width, y: (sr.height - 2) * (1 - v) + 1 }));
+      const NS = "http://www.w3.org/2000/svg";
+      const add = (tag: string, attrs: Record<string, string | number>, text?: string) => {
+        const e = document.createElementNS(NS, tag);
+        for (const k in attrs) e.setAttribute(k, String(attrs[k]));
+        if (text) e.textContent = text;
+        svg.insertBefore(e, line);
+        return e;
+      };
+      svg.querySelectorAll(".ui-gen").forEach((e) => e.remove());
+      const padL = 30, padB = 16, padT = 6;
+      const cw = sr.width - padL, chh = sr.height - padB - padT;
+      const baseY = padT + chh;
+      [0, 0.5, 1].forEach((g) => {
+        const y = baseY - g * chh;
+        add("line", { class: "ui-gen ui-gl", x1: padL, x2: sr.width, y1: y, y2: y });
+        add("text", { class: "ui-gen ui-ax", x: padL - 6, y: y + 3.5, "text-anchor": "end" }, `${g * 100}%`);
+      });
+      q(".ui-grid", svg).setAttribute("points", `${padL},${baseY} ${sr.width},${baseY}`);
+      const slot = cw / n;
+      const bw = Math.max(4, slot * 0.5);
+      const bars = vals.map((_, i) => add("rect", { class: "ui-gen ui-bar-r", x: padL + slot * (i + 0.5) - bw / 2, y: baseY, width: bw, height: 0 }));
+      vals.forEach((_, i) => add("text", { class: "ui-gen ui-ax", x: padL + slot * (i + 0.5), y: sr.height - 2, "text-anchor": "middle" }, String(i + 1)));
+      const pts = vals.map((v, i) => ({ x: padL + slot * (i + 0.5), y: baseY - v * chh }));
       line.setAttribute("points", pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "));
       line.setAttribute("pathLength", "1");
       const sp = pts.map((p) => ({ x: sr.left + p.x, y: sr.top + p.y }));
@@ -660,7 +686,8 @@ export function startReel(root: HTMLElement): () => void {
       const len = segs.reduce((s, v) => s + v, 0);
       fly(13.65, 0.22, { ...sp[0], size: ks }, { lift: 0.5 });
       const pct = q(".ui-pct");
-      prox(13.9, 0.55, (u) => {
+      const ezb = gsap.parseEase("back.out(2)");
+      prox(13.88, 0.6, (u) => {
         let dd = u * len;
         let i = 0;
         while (i < segs.length - 1 && dd > segs[i]) dd -= segs[i++];
@@ -671,6 +698,14 @@ export function startReel(root: HTMLElement): () => void {
         D.st = 1;
         line.style.strokeDashoffset = String(1 - u);
         pct.textContent = `${Math.round(u * 100)}%`;
+        // bar k rises as the dot reaches it
+        const reach = u * (n - 1);
+        bars.forEach((b, k) => {
+          const g = u <= 0 ? 0 : ezb(clamp((reach - k) / 0.9 + 1));
+          const h = vals[k] * chh * g;
+          b.setAttribute("y", String(baseY - h));
+          b.setAttribute("height", String(Math.max(0, h)));
+        });
       }, "power1.inOut");
       Object.assign(cur, { ...sp[sp.length - 1], size: ks });
       // press the button
@@ -719,6 +754,20 @@ export function startReel(root: HTMLElement): () => void {
       const stop9 = anchor(q(".stop", lab), "stop");
       fly(15.15, 0.55, { ...stop9, size: stop9.s }, { lift: 0.4 });
       land(15.7, stop9, stop9.s);
+      // where the skill tiles sit once the wall has pulled back, for the dot's hops
+      gsap.set(s8vis, { x: C.x - vc.x, y: C.y - vc.y, scale: fit * 1.5, rotationX: 24, rotationZ: -12 });
+      const m = 50;
+      const cand = used
+        .filter((t) => (t.querySelector("small")?.textContent || "") === "Skill")
+        .map((t) => ({ tile: t, name: t.querySelector("b") as HTMLElement, p: centre(t) }))
+        .filter(({ p }) => p.x > m && p.x < W - m && p.y > m + 40 && p.y < H - m - 40)
+        .filter(({ p }) => Math.abs(p.x - C.x) > W * 0.16 || Math.abs(p.y - C.y) > H * 0.14);
+      gsap.set(s8vis, { clearProps: "transform" });
+      // up to five, spread round the screen: take them in angle order around the centre
+      cand.sort((a, b) => Math.atan2(a.p.y - C.y, a.p.x - C.x) - Math.atan2(b.p.y - C.y, b.p.x - C.x));
+      const want = Math.min(phone ? 4 : 5, cand.length);
+      skillHops = Array.from({ length: want }, (_, i) => cand[Math.floor((i * cand.length) / want)]);
+      skillStop = stop9;
       out(chars(lab), 16.0);
       // every tile shrinks to a red dot and they all merge into the one dot
       T.to(qa(".tile-face", s8vis), { opacity: 0, duration: 0.2 }, 16.0);
@@ -894,7 +943,7 @@ export function startReel(root: HTMLElement): () => void {
       G.pr = { x: px, y: py, w: pw, h: ph };
       G.grid = { sp, xs, ys, order, dist, val: new Float32Array(N), g0, maxD: dd[order[N - 1]], r0: sp * 0.17 };
       {
-        const step = Math.max(phone ? 4.5 : 5.5, sp * 0.5);
+        const step = Math.max(phone ? 3.6 : 4.4, sp * 0.34);
         const fc = Math.floor(pw / step), fr = Math.floor(ph / step);
         const n = fc * fr;
         const fxs = new Float32Array(n), fys = new Float32Array(n), fd = new Float32Array(n);
@@ -1001,9 +1050,35 @@ export function startReel(root: HTMLElement): () => void {
     gsap.set(qa(".gh"), { scaleX: 0 });
     gsap.set(qa(".gv"), { scaleY: 0 });
 
-    dur = 32.6;
+    const AT = 15.95;
+    const SH = skillHops.length && skillStop ? 0.4 * skillHops.length + 0.4 : 0;
+    if (SH && skillStop) {
+      T.shiftChildren(SH, true, AT);
+      holds = holds.map((h) => (h.t > AT ? { ...h, t: h.t + SH } : h));
+      // the dot leaves the full stop, bounces on skill after skill, and comes back to be the full stop
+      Object.assign(cur, { x: skillStop.x, y: skillStop.y, size: skillStop.s });
+      const hs = DS * 1.1;
+      let th = AT;
+      skillHops.forEach(({ tile, name, p }) => {
+        fly(th, 0.26, { ...p, size: hs }, { lift: 0.55 });
+        squash(th + 0.26, 0.9, 0.32);
+        burst(th + 0.26, p, hs * 1.8);
+        T.fromTo(tile, { scale: 1 }, { keyframes: [{ scale: 1.14, duration: 0.09 }, { scale: 1, duration: 0.3, ease: "back.out(3)" }], immediateRender: false }, th + 0.26);
+        T.fromTo(name, { color: PAPER }, { color: ACCENT, duration: 0.12, immediateRender: false }, th + 0.26);
+        th += 0.4;
+      });
+      fly(th, 0.3, { ...skillStop, size: skillStop.s }, { lift: 0.5 });
+      land(th + 0.3, skillStop, skillStop.s, false);
+    }
+    dur = 32.6 + SH;
     T.set({}, {}, dur);
-    jumps = { work: 8.6, about: 5.9, experience: 17.9, contact: 30.4 };
+    jumps = { work: 8.6, about: 5.9, experience: 17.9 + SH, contact: 30.4 + SH };
+    navRanges = [
+      { name: "about", from: 3.4, to: 7.2 },
+      { name: "work", from: 7.2, to: 11.2 },
+      { name: "experience", from: 16.55 + SH, to: 18.6 + SH },
+      { name: "contact", from: 29.5 + SH, to: 31.45 + SH },
+    ];
   }
 
   /* ================================================================ RENDER */
@@ -1163,7 +1238,7 @@ export function startReel(root: HTMLElement): () => void {
         const t = clamp((R - fd[i]) / (sp * 6));
         if (t <= 0) continue;
         let x = fx[i], y = fy[i];
-        let r = step * 0.56 * fv[i] * t;
+        let r = step * 0.54 * fv[i] * t;
         if (gr.pull > 0) {
           const delay = clamp(Math.hypot(x - D.x, y - D.y) / (maxD * 0.9)) * 0.45;
           const qn = clamp((gr.pull - delay) / 0.55);
@@ -1195,6 +1270,8 @@ export function startReel(root: HTMLElement): () => void {
   let lastRendered = -1;
   let ready = false;
 
+  const navLinks = qa<HTMLAnchorElement>(".r-nav a");
+  let navOn = "-";
   const render = (force = false) => {
     if (!tl) return;
     if (force || t !== lastRendered) {
@@ -1205,6 +1282,16 @@ export function startReel(root: HTMLElement): () => void {
     drawBack();
     drawFront();
     el.prog.style.transform = `scaleX(${(t / dur).toFixed(4)})`;
+    const on = navRanges.find((r) => t >= r.from && t < r.to)?.name ?? "";
+    if (on !== navOn) {
+      navOn = on;
+      navLinks.forEach((a) => {
+        const hit = a.dataset.jump === on;
+        a.classList.toggle("on", hit);
+        if (hit) a.setAttribute("aria-current", "true");
+        else a.removeAttribute("aria-current");
+      });
+    }
   };
 
   const tick = (_time: number, deltaMs: number) => {

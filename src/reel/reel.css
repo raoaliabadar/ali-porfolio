@@ -688,7 +688,7 @@ a {
 .ui-chart svg {
   flex: 1;
   width: 100%;
-  min-height: 30px;
+  min-height: 74px;
   margin-top: 8px;
   overflow: visible;
 }
@@ -697,6 +697,19 @@ a {
   stroke: var(--line-d);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
+}
+.ui-gl {
+  stroke: var(--line-d);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+.ui-ax {
+  font-family: var(--f-mono);
+  font-size: 9px;
+  fill: var(--mute);
+}
+.ui-bar-r {
+  fill: rgba(245, 245, 245, 0.16);
 }
 .ui-line {
   fill: none;
@@ -910,6 +923,10 @@ a {
   text-decoration: none;
   padding: 8px 0;
   transition: color 0.3s;
+}
+.r-nav a.on {
+  color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 .r-nav a:hover {
   color: var(--accent);
