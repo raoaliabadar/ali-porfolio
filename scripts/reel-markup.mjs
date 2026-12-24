@@ -199,7 +199,7 @@ export async function reelMarkup() {
     <a href="#contact" data-jump="contact">Contact</a>
   </nav>
   <div class="r-ctrl">
-    <button type="button" class="r-play" aria-label="Pause" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-pause" d="M4 3h3v10H4zM9 3h3v10H9z"/><path class="i-play" d="M4 2.5l9 5.5-9 5.5z"/></svg></button>
+    <button type="button" class="r-play" aria-label="Play" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-pause" d="M4 3h3v10H4zM9 3h3v10H9z"/><path class="i-play" d="M4 2.5l9 5.5-9 5.5z"/></svg></button>
     <span class="r-hint">Scroll, swipe or use the arrow keys</span>
   </div>
   <div class="r-prog" aria-hidden="true"><i></i></div>

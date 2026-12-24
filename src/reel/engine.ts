@@ -1186,8 +1186,9 @@ export function startReel(root: HTMLElement): () => void {
   /* ================================================================ PLAYHEAD */
   let t = 0;
   let target = 0;
-  let playing = true;
-  let mode: "auto" | "scrub" = "auto";
+  // the reel moves only when the visitor scrolls (owner's request); the play button starts autoplay on demand
+  let playing = false;
+  let mode: "auto" | "scrub" = "scrub";
   let lastInput = -1e9;
   let holdUntil = 0;
   const held = new Set<number>();
@@ -1361,10 +1362,9 @@ export function startReel(root: HTMLElement): () => void {
     };
     // deep link: /#contact etc. starts at that scene
     const h = location.hash.replace("#", "");
-    if (h && jumps[h] !== undefined) {
-      t = target = jumps[h];
-      render(true);
-    }
+    // open on the dot itself (it has grown in by loopTo), since nothing moves until the visitor scrolls
+    t = target = h && jumps[h] !== undefined ? jumps[h] : loopTo;
+    render(true);
   });
   document.fonts?.addEventListener?.("loadingdone", onResize);
 
