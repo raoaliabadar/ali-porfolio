@@ -189,6 +189,19 @@ export async function reelMarkup() {
         <ul class="links">${links.map(([href, label, out]) => `<li><a href="${esc(href)}"${out ? ' ' + ext : ''}>${esc(label)}</a></li>`).join('')}</ul>
       </div>
     </section>
+    <footer class="sc sf" id="footer" aria-label="Footer">
+      <div class="sf-in">
+        <div class="sf-main">
+          <div class="hl hl-big sf-hl" aria-hidden="true"><span class="ln">${esc(SITE.name)}<span class="stop">.</span></span></div>
+          <p class="sf-pos fade">${esc(SITE.positioning)}${SITE.badges[1] ? ` · ${esc(SITE.badges[1])}` : ''}</p>
+        </div>
+        <ul class="sf-links fade">${links.map(([href, label, out]) => `<li><a href="${esc(href)}"${out ? ' ' + ext : ''}>${esc(label)}</a></li>`).join('')}</ul>
+        <div class="sf-bar fade">
+          <span>© ${new Date().getFullYear()} ${esc(SITE.name)}</span>
+          <button class="sf-top" type="button">Back to start ↑</button>
+        </div>
+      </div>
+    </footer>
   </div>
   <canvas class="r-fx r-fx-front" aria-hidden="true"></canvas>
   <div class="dot" aria-hidden="true"><span class="dot-l dot-c">${esc(p1.title.charAt(0))}</span><span class="dot-l dot-b">${esc(p2.title.charAt(0))}</span></div>

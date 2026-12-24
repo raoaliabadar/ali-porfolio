@@ -204,8 +204,9 @@ export function startReel(root: HTMLElement): () => void {
     if (!G || !G.fine || !portraitReady) return;
     const { step, xs, ys, val } = G.fine;
     const pr = G.pr;
-    const cw = Math.max(2, Math.ceil(pr.w / step));
-    const ch = Math.max(2, Math.ceil(pr.h / step));
+    // sample at twice the dot density, then sharpen (unsharp mask) so eyes, brows and beard keep their edges
+    const cw = Math.max(4, Math.ceil((pr.w / step) * 2));
+    const ch = Math.max(4, Math.ceil((pr.h / step) * 2));
     const c = document.createElement("canvas");
     c.width = cw;
     c.height = ch;
@@ -213,18 +214,36 @@ export function startReel(root: HTMLElement): () => void {
     x.imageSmoothingQuality = "high";
     x.drawImage(portrait, CROP.x, CROP.y, CROP.w, CROP.h, 0, 0, cw, ch);
     const px = x.getImageData(0, 0, cw, ch).data;
+    const lum = new Float32Array(cw * ch);
+    const bg = new Uint8Array(cw * ch);
+    for (let i = 0; i < cw * ch; i++) {
+      const r = px[i * 4], g = px[i * 4 + 1], bl = px[i * 4 + 2];
+      const mx = Math.max(r, g, bl), mn = Math.min(r, g, bl);
+      lum[i] = 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+      const sat = mx === 0 ? 0 : (mx - mn) / mx;
+      // the studio backdrop is a flat mid grey: low saturation, mid brightness
+      bg[i] = sat < 0.13 && lum[i] > 78 && lum[i] < 185 ? 1 : 0;
+    }
+    const sharp = new Float32Array(cw * ch);
+    for (let yy = 0; yy < ch; yy++)
+      for (let xx = 0; xx < cw; xx++) {
+        let sum = 0, cnt = 0;
+        for (let dy = -2; dy <= 2; dy++)
+          for (let dx = -2; dx <= 2; dx++) {
+            const X = xx + dx, Y = yy + dy;
+            if (X < 0 || Y < 0 || X >= cw || Y >= ch) continue;
+            sum += lum[Y * cw + X];
+            cnt++;
+          }
+        const i = yy * cw + xx;
+        sharp[i] = lum[i] + 0.9 * (lum[i] - sum / cnt);
+      }
     for (let i = 0; i < val.length; i++) {
       const u = clamp((xs[i] - pr.x) / pr.w, 0, 0.9999);
       const v = clamp((ys[i] - pr.y) / pr.h, 0, 0.9999);
-      const k = (Math.floor(v * ch) * cw + Math.floor(u * cw)) * 4;
-      const r = px[k], g = px[k + 1], b = px[k + 2];
-      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      const sat = mx === 0 ? 0 : (mx - mn) / mx;
-      // the studio backdrop is a flat mid grey: low saturation, mid brightness
-      const backdrop = sat < 0.13 && lum > 78 && lum < 185;
+      const k = Math.floor(v * ch) * cw + Math.floor(u * cw);
       // dark hair and suit keep a small dot so the outline reads; skin gets the big ones
-      val[i] = backdrop ? 0 : 0.14 + 0.86 * Math.pow(clamp((lum - 28) / 185), 1.3);
+      val[i] = bg[k] ? 0 : 0.12 + 0.88 * Math.pow(clamp((sharp[k] - 26) / 190), 1.35);
     }
   };
   portrait.onload = () => {
@@ -943,14 +962,15 @@ export function startReel(root: HTMLElement): () => void {
       G.pr = { x: px, y: py, w: pw, h: ph };
       G.grid = { sp, xs, ys, order, dist, val: new Float32Array(N), g0, maxD: dd[order[N - 1]], r0: sp * 0.17 };
       {
-        const step = Math.max(phone ? 3.6 : 4.4, sp * 0.34);
-        const fc = Math.floor(pw / step), fr = Math.floor(ph / step);
+        const step = Math.max(phone ? 3.4 : 4.1, sp * 0.32);
+        const rowH = step * 0.866;
+        const fc = Math.floor(pw / step), fr = Math.floor(ph / rowH);
         const n = fc * fr;
         const fxs = new Float32Array(n), fys = new Float32Array(n), fd = new Float32Array(n);
-        const fox = px + (pw - (fc - 1) * step) / 2, foy = py + (ph - (fr - 1) * step) / 2;
+        const fox = px + (pw - (fc - 0.5) * step) / 2, foy = py + (ph - (fr - 1) * rowH) / 2;
         for (let r = 0, i = 0; r < fr; r++) for (let c = 0; c < fc; c++, i++) {
-          fxs[i] = fox + c * step;
-          fys[i] = foy + r * step;
+          fxs[i] = fox + c * step + (r % 2 ? step / 2 : 0);
+          fys[i] = foy + r * rowH;
           fd[i] = Math.hypot(fxs[i] - xs[g0], fys[i] - ys[g0]);
         }
         G.fine = { step, xs: fxs, ys: fys, dist: fd, val: new Float32Array(n) };
@@ -1043,6 +1063,18 @@ export function startReel(root: HTMLElement): () => void {
       T.set(root, { attr: { "data-theme": "light" } }, 32.2);
     }
 
+    /* ============ footer: the reel ends here (no loop) and the dot becomes the full stop of the name */
+    {
+      const sf = q(".sf");
+      T.set(sf, { visibility: "visible" }, 32.5);
+      const fh = q(".sf-hl");
+      inn(chars(fh), 32.5, { s: 0.03 });
+      fin(qa(".sf .fade"), 32.65, { s: 0.06, y: 16 });
+      const stopF = anchor(q(".stop", fh), "stop");
+      fly(32.6, 0.45, { ...stopF, size: stopF.s }, { lift: 0.4 });
+      land(33.05, stopF, stopF.s);
+    }
+
     /* ---------------- initial state, set after measuring (everything hidden) */
     gsap.set(qa(".hl .c"), { yPercent: 140 });
     gsap.set(qa(".s4-fill .c"), { yPercent: 0, opacity: 0 });
@@ -1051,7 +1083,7 @@ export function startReel(root: HTMLElement): () => void {
     gsap.set(qa(".gv"), { scaleY: 0 });
 
     const AT = 15.95;
-    const SH = skillHops.length && skillStop ? 0.4 * skillHops.length + 0.4 : 0;
+    const SH = skillHops.length && skillStop ? 0.24 * skillHops.length + 0.3 : 0;
     if (SH && skillStop) {
       T.shiftChildren(SH, true, AT);
       holds = holds.map((h) => (h.t > AT ? { ...h, t: h.t + SH } : h));
@@ -1060,17 +1092,17 @@ export function startReel(root: HTMLElement): () => void {
       const hs = DS * 1.1;
       let th = AT;
       skillHops.forEach(({ tile, name, p }) => {
-        fly(th, 0.26, { ...p, size: hs }, { lift: 0.55 });
-        squash(th + 0.26, 0.9, 0.32);
-        burst(th + 0.26, p, hs * 1.8);
-        T.fromTo(tile, { scale: 1 }, { keyframes: [{ scale: 1.14, duration: 0.09 }, { scale: 1, duration: 0.3, ease: "back.out(3)" }], immediateRender: false }, th + 0.26);
-        T.fromTo(name, { color: PAPER }, { color: ACCENT, duration: 0.12, immediateRender: false }, th + 0.26);
-        th += 0.4;
+        fly(th, 0.17, { ...p, size: hs }, { lift: 0.5, ease: "power2.inOut" });
+        squash(th + 0.17, 0.9, 0.26);
+        burst(th + 0.17, p, hs * 1.8);
+        T.fromTo(tile, { scale: 1 }, { keyframes: [{ scale: 1.14, duration: 0.07 }, { scale: 1, duration: 0.22, ease: "back.out(3)" }], immediateRender: false }, th + 0.17);
+        T.fromTo(name, { color: PAPER }, { color: ACCENT, duration: 0.1, immediateRender: false }, th + 0.17);
+        th += 0.24;
       });
-      fly(th, 0.3, { ...skillStop, size: skillStop.s }, { lift: 0.5 });
-      land(th + 0.3, skillStop, skillStop.s, false);
+      fly(th, 0.22, { ...skillStop, size: skillStop.s }, { lift: 0.5 });
+      land(th + 0.22, skillStop, skillStop.s, false);
     }
-    dur = 32.6 + SH;
+    dur = 33.6 + SH;
     T.set({}, {}, dur);
     jumps = { work: 8.6, about: 5.9, experience: 17.9 + SH, contact: 30.4 + SH };
     navRanges = [
@@ -1238,7 +1270,7 @@ export function startReel(root: HTMLElement): () => void {
         const t = clamp((R - fd[i]) / (sp * 6));
         if (t <= 0) continue;
         let x = fx[i], y = fy[i];
-        let r = step * 0.54 * fv[i] * t;
+        let r = step * 0.58 * fv[i] * t;
         if (gr.pull > 0) {
           const delay = clamp(Math.hypot(x - D.x, y - D.y) / (maxD * 0.9)) * 0.45;
           const qn = clamp((gr.pull - delay) / 0.55);
@@ -1317,10 +1349,10 @@ export function startReel(root: HTMLElement): () => void {
       const diff = target - t;
       t = Math.abs(diff) < 0.0004 ? target : t + diff * Math.min(1, dt * 7);
     }
+    // the reel ends on the footer: it never loops back to the start
     if (t >= dur) {
-      t = loopTo + (t - dur);
-      target = t;
-      held.clear();
+      t = target = dur;
+      if (playing) setPlaying(false);
     }
     for (const h of holds) if (t < h.t - 0.5) held.delete(h.t);
     render();
@@ -1333,12 +1365,7 @@ export function startReel(root: HTMLElement): () => void {
     holdUntil = 0;
     target += d;
     if (target < 0) target = 0;
-    if (target > dur) {
-      const over = target - dur;
-      target = loopTo + over;
-      t = loopTo;
-      held.clear();
-    }
+    if (target > dur) target = dur;
   };
 
   /* ------------------------------------------------------------ input */
@@ -1376,6 +1403,12 @@ export function startReel(root: HTMLElement): () => void {
     nudge(to - (mode === "auto" ? t : target));
   };
   const onNav = (e: Event) => {
+    if ((e.target as Element).closest(".sf-top")) {
+      e.preventDefault();
+      held.clear();
+      nudge(loopTo - (mode === "auto" ? t : target));
+      return;
+    }
     const a = (e.target as Element).closest<HTMLAnchorElement>("[data-jump]");
     if (!a) return;
     e.preventDefault();
