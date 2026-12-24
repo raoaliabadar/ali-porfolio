@@ -1,4 +1,6 @@
 import gsap from "gsap";
+import portraitDots from "./portrait-dots.json";
+import { createField, drawDots, HEIGHT as ART_H, INTRO_SECONDS, WIDTH as ART_W, type DotGrid as FieldGrid } from "./particles";
 
 /**
  * THE DOT REEL ENGINE.
@@ -24,8 +26,34 @@ const ACCENT = "#fb3a20";
 const PAPER = "#f5f5f5";
 const LIGHT = "#f0eeea";
 const DARK = "#0a0a0a";
-/** Head-and-shoulders crop of the 640 x 800 hero photo (inlined into the page as data-portrait on #reel). */
-const CROP = { x: 70, y: 28, w: 500, h: 540 };
+/**
+ * Ali's halftone portrait: one byte per dot on a staggered grid, in a 720 × 768 artboard
+ * (from his halftone-portrait-nextjs project). "balanced" has 28,667 dots, "bold" 14,241.
+ */
+const ART = { w: 720, h: 768, eyeX: 320.45, eyeY: 224.8 };
+/** The part of the artboard shown: the empty band above the hair is cut off. */
+const CROP = { x: 0, y: 58, w: 720, h: 710 };
+const PORTRAIT_AR = CROP.w / CROP.h;
+type DotGrid = { step: number; columns: number; rows: number; originRow: number; originCol: number; radii: string };
+/** Decode a grid into artboard positions and radii (zero bytes are skipped). */
+const decodeDots = (g: DotGrid) => {
+  const sizes = atob(g.radii);
+  const vstep = (g.step * Math.sqrt(3)) / 2;
+  const maxR = g.step * 0.477;
+  const xs: number[] = [], ys: number[] = [], rs: number[] = [];
+  for (let row = 0; row < g.rows; row++) {
+    const y = ART.eyeY + (row - g.originRow) * vstep;
+    const stagger = ((row - g.originRow) % 2) / 2;
+    for (let col = 0; col < g.columns; col++) {
+      const v = sizes.charCodeAt(row * g.columns + col);
+      if (!v) continue;
+      xs.push(ART.eyeX + (col - g.originCol + stagger) * g.step);
+      ys.push(y);
+      rs.push((maxR * v) / 255);
+    }
+  }
+  return { xs: Float32Array.from(xs), ys: Float32Array.from(ys), rs: Float32Array.from(rs) };
+};
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -112,10 +140,29 @@ export function startReel(root: HTMLElement): () => void {
   const mctx = document.createElement("canvas").getContext("2d")!;
 
   /* ------------------------------------------------------------ portrait data */
-  const portrait = new Image();
-  let portraitReady = false;
-  portrait.decoding = "async";
-  portrait.src = root.dataset.portrait || "";
+  const DOTS_BOLD = decodeDots(portraitDots.bold as DotGrid);
+  /** The animated portrait (particles.ts from Ali's animated-halftone-nextjs): one field per density, drawn into .r-portrait. */
+  const pCanvas = q<HTMLCanvasElement>(".r-portrait");
+  const pctx = pCanvas.getContext("2d")!;
+  const PSCALE = 2;
+  pCanvas.width = ART_W * PSCALE;
+  pCanvas.height = ART_H * PSCALE;
+  const pImage = pctx.createImageData(pCanvas.width, pCanvas.height);
+  const pPixels = new Uint32Array(pImage.data.buffer);
+  const pInk = (() => {
+    pctx.fillStyle = PAPER;
+    pctx.fillRect(0, 0, 1, 1);
+    const c = pctx.getImageData(0, 0, 1, 1).data;
+    c[3] = 0;
+    pctx.clearRect(0, 0, 1, 1);
+    return new Uint32Array(c.buffer)[0];
+  })();
+  const fields: Partial<Record<"balanced" | "bold", ReturnType<typeof createField>>> = {};
+  let field: ReturnType<typeof createField> | null = null;
+  const SCATTER = 87;
+  type PSample = { x: number; y: number; at: number; press: boolean };
+  let pPrev: PSample | null = null, pPending: PSample | null = null;
+  let pLastT = -1, pMoving = false;
 
   /* ------------------------------------------------------------ live state */
   const D = { x: 0, y: 0, size: 0, st: 1, ang: 0, sq: 0 };
@@ -125,6 +172,7 @@ export function startReel(root: HTMLElement): () => void {
     sand: { alpha: 0, flow: 0, fill: 0, zoom: 1, fx: 0, fy: 0 },
     grid: { split: 0, wave: 0, pull: 0 },
     plane: { p: 0, fade: 0 },
+    portrait: { on: 0, t: 0 },
   };
   // geometry filled by build()
   type Geo = {
@@ -134,8 +182,7 @@ export function startReel(root: HTMLElement): () => void {
     phone: boolean;
     sand: { box: { x: number; y: number; w: number; h: number }; gx: number; mask: HTMLCanvasElement; fill: HTMLCanvasElement; n: number };
     grid: { sp: number; xs: Float32Array; ys: Float32Array; order: Uint32Array; dist: Float32Array; val: Float32Array; g0: number; maxD: number; r0: number };
-    /** The portrait's own, finer halftone grid. */
-    fine: { step: number; xs: Float32Array; ys: Float32Array; dist: Float32Array; val: Float32Array };
+
     pr: { x: number; y: number; w: number; h: number };
     plane: Pt[];
   };
@@ -199,58 +246,6 @@ export function startReel(root: HTMLElement): () => void {
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   };
 
-  /* ------------------------------------------------------------ portrait sampling */
-  const samplePortrait = () => {
-    if (!G || !G.fine || !portraitReady) return;
-    const { step, xs, ys, val } = G.fine;
-    const pr = G.pr;
-    // sample at twice the dot density, then sharpen (unsharp mask) so eyes, brows and beard keep their edges
-    const cw = Math.max(4, Math.ceil((pr.w / step) * 2));
-    const ch = Math.max(4, Math.ceil((pr.h / step) * 2));
-    const c = document.createElement("canvas");
-    c.width = cw;
-    c.height = ch;
-    const x = c.getContext("2d", { willReadFrequently: true })!;
-    x.imageSmoothingQuality = "high";
-    x.drawImage(portrait, CROP.x, CROP.y, CROP.w, CROP.h, 0, 0, cw, ch);
-    const px = x.getImageData(0, 0, cw, ch).data;
-    const lum = new Float32Array(cw * ch);
-    const bg = new Uint8Array(cw * ch);
-    for (let i = 0; i < cw * ch; i++) {
-      const r = px[i * 4], g = px[i * 4 + 1], bl = px[i * 4 + 2];
-      const mx = Math.max(r, g, bl), mn = Math.min(r, g, bl);
-      lum[i] = 0.2126 * r + 0.7152 * g + 0.0722 * bl;
-      const sat = mx === 0 ? 0 : (mx - mn) / mx;
-      // the studio backdrop is a flat mid grey: low saturation, mid brightness
-      bg[i] = sat < 0.13 && lum[i] > 78 && lum[i] < 185 ? 1 : 0;
-    }
-    const sharp = new Float32Array(cw * ch);
-    for (let yy = 0; yy < ch; yy++)
-      for (let xx = 0; xx < cw; xx++) {
-        let sum = 0, cnt = 0;
-        for (let dy = -2; dy <= 2; dy++)
-          for (let dx = -2; dx <= 2; dx++) {
-            const X = xx + dx, Y = yy + dy;
-            if (X < 0 || Y < 0 || X >= cw || Y >= ch) continue;
-            sum += lum[Y * cw + X];
-            cnt++;
-          }
-        const i = yy * cw + xx;
-        sharp[i] = lum[i] + 0.9 * (lum[i] - sum / cnt);
-      }
-    for (let i = 0; i < val.length; i++) {
-      const u = clamp((xs[i] - pr.x) / pr.w, 0, 0.9999);
-      const v = clamp((ys[i] - pr.y) / pr.h, 0, 0.9999);
-      const k = Math.floor(v * ch) * cw + Math.floor(u * cw);
-      // dark hair and suit keep a small dot so the outline reads; skin gets the big ones
-      val[i] = bg[k] ? 0 : 0.12 + 0.88 * Math.pow(clamp((sharp[k] - 26) / 190), 1.35);
-    }
-  };
-  portrait.onload = () => {
-    portraitReady = true;
-    samplePortrait();
-  };
-
   /* ================================================================ BUILD */
   function build() {
     const W = root.clientWidth;
@@ -274,6 +269,8 @@ export function startReel(root: HTMLElement): () => void {
     Object.assign(S.sand, { alpha: 0, flow: 0, fill: 0, zoom: 1 });
     Object.assign(S.grid, { split: 0, wave: 0, pull: 0 });
     Object.assign(S.plane, { p: 0, fade: 0 });
+    Object.assign(S.portrait, { on: 0, t: 0 });
+    pLastT = -1;
 
     /* ---------------- helpers */
     const prox = (t0: number, d: number, fn: (u: number) => void, ease = "none") => {
@@ -419,7 +416,6 @@ export function startReel(root: HTMLElement): () => void {
         grid: (G ? G.grid : undefined) as Geo["grid"],
         pr: { x: 0, y: 0, w: 0, h: 0 },
         plane: [],
-        fine: (G ? G.fine : undefined) as Geo["fine"],
       };
     }
     const GS = phone ? 3.2 : 4;
@@ -944,7 +940,7 @@ export function startReel(root: HTMLElement): () => void {
       const order = Uint32Array.from(idx);
       const dist = Float32Array.from(dd);
       // portrait placement: right half on desktop, under the text on phones
-      const ar = CROP.w / CROP.h;
+      const ar = PORTRAIT_AR;
       let pw: number, ph: number, px: number, py: number;
       if (phone) {
         pw = Math.max(180, Math.min(W - 32, (H - 420) * ar));
@@ -960,22 +956,13 @@ export function startReel(root: HTMLElement): () => void {
         py = (H - ph) / 2 + 6;
       }
       G.pr = { x: px, y: py, w: pw, h: ph };
-      G.grid = { sp, xs, ys, order, dist, val: new Float32Array(N), g0, maxD: dd[order[N - 1]], r0: sp * 0.17 };
       {
-        const step = Math.max(phone ? 3.4 : 4.1, sp * 0.32);
-        const rowH = step * 0.866;
-        const fc = Math.floor(pw / step), fr = Math.floor(ph / rowH);
-        const n = fc * fr;
-        const fxs = new Float32Array(n), fys = new Float32Array(n), fd = new Float32Array(n);
-        const fox = px + (pw - (fc - 0.5) * step) / 2, foy = py + (ph - (fr - 1) * rowH) / 2;
-        for (let r = 0, i = 0; r < fr; r++) for (let c = 0; c < fc; c++, i++) {
-          fxs[i] = fox + c * step + (r % 2 ? step / 2 : 0);
-          fys[i] = foy + r * rowH;
-          fd[i] = Math.hypot(fxs[i] - xs[g0], fys[i] - ys[g0]);
-        }
-        G.fine = { step, xs: fxs, ys: fys, dist: fd, val: new Float32Array(n) };
+        const kind = phone ? "bold" : "balanced";
+        field = fields[kind] ?? (fields[kind] = createField(portraitDots[kind] as FieldGrid));
+        const k = pw / CROP.w;
+        Object.assign(pCanvas.style, { left: `${px - CROP.x * k}px`, top: `${py - CROP.y * k}px`, width: `${ART_W * k}px`, height: `${ART_H * k}px` });
       }
-      samplePortrait();
+      G.grid = { sp, xs, ys, order, dist, val: new Float32Array(N), g0, maxD: dd[order[N - 1]], r0: sp * 0.17 };
 
       const red = { x: xs[g0], y: ys[g0] };
       fly(24.7, 0.4, { ...red, size: sp * 0.62 }, { lift: 0.25 });
@@ -993,6 +980,8 @@ export function startReel(root: HTMLElement): () => void {
       burst(26.75, red, sp * 2.4);
       squash(26.75, 1, 0.5);
       T.fromTo(S.grid, { wave: 0 }, { wave: 1, duration: 1.0, ease: "power1.out", immediateRender: false }, 26.75);
+      T.set(S.portrait, { on: 1 }, 26.75);
+      T.fromTo(S.portrait, { t: 0 }, { t: INTRO_SECONDS, duration: INTRO_SECONDS, ease: "none", immediateRender: false }, 26.75);
       out(chars(q(".s11-num")), 26.7);
       fout([q(".s11-cap")], 26.7);
     }
@@ -1047,6 +1036,7 @@ export function startReel(root: HTMLElement): () => void {
       T.set(s13, { visibility: "hidden" }, 31.45);
       T.fromTo(el.arc, { opacity: 0.9 }, { opacity: 0, duration: 0.3, immediateRender: false }, 31.0);
       T.fromTo(S.grid, { pull: 0 }, { pull: 1, duration: 0.8, ease: "power2.in", immediateRender: false }, 31.1);
+      T.set(S.portrait, { on: 0 }, 31.1);
       fly(31.15, 0.5, { x: pr.x + pr.w * 0.5, y: pr.y + pr.h * 0.45, size: DS * 1.3 }, { lift: 0.2 });
       squash(31.9, 0.8, 0.4);
       // the black ground shrinks back into the dot: light again
@@ -1261,33 +1251,37 @@ export function startReel(root: HTMLElement): () => void {
       p.moveTo(x + r, y);
       p.arc(x, y, r, 0, TAU);
     }
-    // the portrait, on its fine grid, appears as the wave passes and is pulled into the dot at the end
-    const fine = g.fine;
-    if (R > 0 && fine) {
-      const { step, xs: fx, ys: fy, dist: fd, val: fv } = fine;
-      for (let i = 0; i < fv.length; i++) {
-        if (fv[i] <= 0) continue;
-        const t = clamp((R - fd[i]) / (sp * 6));
-        if (t <= 0) continue;
-        let x = fx[i], y = fy[i];
-        let r = step * 0.58 * fv[i] * t;
-        if (gr.pull > 0) {
-          const delay = clamp(Math.hypot(x - D.x, y - D.y) / (maxD * 0.9)) * 0.45;
-          const qn = clamp((gr.pull - delay) / 0.55);
-          const qe = qn * qn;
-          x = lerp(x, D.x, qe);
-          y = lerp(y, D.y, qe);
-          r *= 1 - qe;
-        }
-        if (r < 0.3) continue;
-        white.moveTo(x + r, y);
-        white.arc(x, y, r, 0, TAU);
-      }
-    }
     bctx.fillStyle = "#6a6a6a";
     bctx.fill(grey);
     bctx.fillStyle = PAPER;
     bctx.fill(white);
+    const pr = g.pr;
+    // at the end every dot of the portrait is pulled into the red dot, nearest first
+    if (gr.pull > 0) {
+      const src = DOTS_BOLD;
+      const k = pr.w / CROP.w;
+      const every = g.phone ? 2 : 1;
+      const pulled = new Path2D();
+      const reach = Math.hypot(Math.max(pr.x + pr.w - D.x, D.x - pr.x), Math.max(pr.y + pr.h - D.y, D.y - pr.y)) || 1;
+      for (let i = 0; i < src.xs.length; i += every) {
+        let x = pr.x + (src.xs[i] - CROP.x) * k, y = pr.y + (src.ys[i] - CROP.y) * k;
+        // keep the pulled dots inside the same feathered crop
+        const fu = (src.xs[i] - CROP.x) / CROP.w, fv = (src.ys[i] - CROP.y) / CROP.h;
+        if (fv < 0 || fu < 0.03 || fu > 0.97 || fv > 0.97) continue;
+        let r = src.rs[i] * k * (every === 2 ? 1.25 : 1);
+        const delay = clamp(Math.hypot(x - D.x, y - D.y) / reach) * 0.45;
+        const qn = clamp((gr.pull - delay) / 0.55);
+        const qe = qn * qn;
+        x = lerp(x, D.x, qe);
+        y = lerp(y, D.y, qe);
+        r *= 1 - qe;
+        if (r < 0.25) continue;
+        pulled.moveTo(x + r, y);
+        pulled.arc(x, y, r, 0, TAU);
+      }
+      bctx.fillStyle = PAPER;
+      bctx.fill(pulled);
+    }
   }
 
   /* ================================================================ PLAYHEAD */
@@ -1304,6 +1298,56 @@ export function startReel(root: HTMLElement): () => void {
 
   const navLinks = qa<HTMLAnchorElement>(".r-nav a");
   let navOn = "-";
+  /** One frame of the animated portrait, as in animate.ts: intro time from the playhead, real dt for the spring. */
+  let pFrameAt = 0;
+  const drawPortrait = () => {
+    const on = S.portrait.on > 0 && !!field;
+    pCanvas.style.visibility = on ? "visible" : "hidden";
+    const now = performance.now();
+    let dt = pFrameAt ? Math.max(0, now - pFrameAt) / 1000 : 1 / 60;
+    pFrameAt = now;
+    if (!on || !field) {
+      pPending = pPrev = null;
+      return;
+    }
+    const time = S.portrait.t;
+    if (pPending) {
+      if (dt > 0.06) {
+        field.update(time - 1 / 60, dt - 1 / 60);
+        dt = 1 / 60;
+      }
+      const point = pPending;
+      pPending = null;
+      const fresh = !pPrev || point.press || point.at - pPrev.at > 155;
+      const start = fresh || !pPrev ? point : pPrev;
+      const travel = Math.hypot(point.x - start.x, point.y - start.y);
+      const gain = fresh ? 1 : Math.min(1, travel / 58);
+      if (gain > 0) field.scatter(start.x, start.y, point.x, point.y, SCATTER, gain);
+      pPrev = point;
+      pMoving = true;
+    }
+    if (time === pLastT && !pMoving) return;
+    // update() reports "still moving" for the whole intro, so in the intro only a scatter keeps frames coming
+    const running = field.update(time, dt);
+    pMoving = running && (time >= INTRO_SECONDS || pMoving);
+    pLastT = time;
+    drawDots(field, pImage.data, PSCALE, pPixels, pInk);
+    pctx.putImageData(pImage, 0, 0);
+  };
+  const portraitPoint = (e: PointerEvent): PSample | null => {
+    if (!e.isPrimary || S.portrait.on <= 0) return null;
+    const box = pCanvas.getBoundingClientRect();
+    if (!box.width || !box.height) return null;
+    const x = ((e.clientX - box.left) * ART_W) / box.width;
+    const y = ((e.clientY - box.top) * ART_H) / box.height;
+    if (x < -SCATTER || y < -SCATTER || x > ART_W + SCATTER || y > ART_H + SCATTER) return null;
+    return { x, y, at: performance.now(), press: e.type === "pointerdown" || Boolean(pPending?.press) };
+  };
+  const onPortraitPointer = (e: PointerEvent) => {
+    const p = portraitPoint(e);
+    if (p) pPending = p;
+  };
+  const onPortraitLeave = () => (pPrev = null);
   const render = (force = false) => {
     if (!tl) return;
     if (force || t !== lastRendered) {
@@ -1312,6 +1356,7 @@ export function startReel(root: HTMLElement): () => void {
     }
     drawDot();
     drawBack();
+    drawPortrait();
     drawFront();
     el.prog.style.transform = `scaleX(${(t / dur).toFixed(4)})`;
     const on = navRanges.find((r) => t >= r.from && t < r.to)?.name ?? "";
@@ -1376,14 +1421,18 @@ export function startReel(root: HTMLElement): () => void {
   };
   let ty = 0;
   let touching = false;
+  let onPortrait = false;
   const onTouchStart = (e: TouchEvent) => {
     touching = true;
     ty = e.touches[0].clientY;
+    const b = pCanvas.getBoundingClientRect();
+    const tx = e.touches[0].clientX;
+    onPortrait = S.portrait.on > 0 && tx > b.left && tx < b.right && ty > b.top && ty < b.bottom;
   };
   const onTouchMove = (e: TouchEvent) => {
     if (!touching) return;
     const y = e.touches[0].clientY;
-    nudge((ty - y) * 0.012);
+    if (!onPortrait) nudge((ty - y) * 0.012);
     ty = y;
   };
   const onTouchEnd = () => (touching = false);
@@ -1459,6 +1508,10 @@ export function startReel(root: HTMLElement): () => void {
   root.addEventListener("touchmove", onTouchMove, { passive: true });
   root.addEventListener("touchend", onTouchEnd);
   window.addEventListener("keydown", onKey);
+  root.addEventListener("pointermove", onPortraitPointer);
+  root.addEventListener("pointerdown", onPortraitPointer);
+  root.addEventListener("pointerleave", onPortraitLeave);
+  root.addEventListener("pointercancel", onPortraitLeave);
   window.addEventListener("resize", onResize);
   root.addEventListener("click", onNav);
   el.play.addEventListener("click", onPlay);
@@ -1497,6 +1550,10 @@ export function startReel(root: HTMLElement): () => void {
     root.removeEventListener("touchmove", onTouchMove);
     root.removeEventListener("touchend", onTouchEnd);
     window.removeEventListener("keydown", onKey);
+    root.removeEventListener("pointermove", onPortraitPointer);
+    root.removeEventListener("pointerdown", onPortraitPointer);
+    root.removeEventListener("pointerleave", onPortraitLeave);
+    root.removeEventListener("pointercancel", onPortraitLeave);
     window.removeEventListener("resize", onResize);
     root.removeEventListener("click", onNav);
     el.play.removeEventListener("click", onPlay);

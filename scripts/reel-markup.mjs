@@ -84,11 +84,12 @@ export async function reelMarkup() {
         </div>`;
 
   return `${sr}
-<div class="reel" id="reel" data-theme="light" data-portrait="__ASSET:raoali-hero.webp__">
+<div class="reel" id="reel" data-theme="light">
   <div class="r-bg"></div>
   <div class="r-cover"></div>
   <svg class="r-arc" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" pathLength="100"/></svg>
   <canvas class="r-fx r-fx-back" aria-hidden="true"></canvas>
+  <canvas class="r-portrait" role="img" aria-label="Rao Ali Badar drawn in animated dots. Move the pointer or drag across the portrait to scatter them."></canvas>
   <div class="r-scenes">
     <section class="sc sc-center s1" aria-hidden="true">
       <div class="s1-zoom">
