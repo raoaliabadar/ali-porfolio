@@ -1,5 +1,10 @@
 # Changes
 
+## 2026-12-24: the dot reel
+- The owner replaced the 3D site with a dot motion reel (his brief): one red dot drives a scroll-scrubbed GSAP timeline through about 15 scenes, accounting wording, real counts from content.js only. See CLAUDE.md.
+- Later the same day: nav highlights the scene on screen; the reconciliation card draws a bar chart; the dot bounces on skill tiles after "11 skills."; the reel moves only on scroll and stops on a footer (no loop); the portrait uses a finer, sharpened halftone grid.
+- Cleanup: the old 3D page and its files (Three.js scenes, globe, laptop, folder, calculator, CV builder, ink mark, their scripts and assets) were removed from the repo; they are in git history before this date.
+
 ## 2026-12-12: 3D globe in the hero
 - The owner found the first screen flat and picked "Globe + payments" (like Stripe). The laptop and the name spelled in keys are gone from the hero (files kept, unused); in their place a 3D globe (`src/globe.js`): land in navy dots baked from Natural Earth (`scripts/globe.mjs` → `src/globe-data.js`), a green marker on Pakistan with a "Pakistan · UTC+5" chip, gold payment arcs to eight cities landing with a green ping and a short note. Mouse tilt and drag; the hero pin is 60% (was 120%) and the page no longer waits for the laptop's boot screen.
 - The name is now a visible heading beside the photo.
